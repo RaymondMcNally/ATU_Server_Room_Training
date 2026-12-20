@@ -331,7 +331,7 @@ const V={A:[[2.05,1.55,6.6],[2.05,1.0,3.6]],B:[[2.1,1.55,-2.7],[2.1,1.0,0.3]],
   aisle:[[-0.6,1.6,2.0],[2.2,1.0,2.0]],over:[[6.4,4.6,7.0],[2.05,0.8,2.0]]};
 let fly=null;
 function goView(p,t){fly={p0:camera.position.clone(),t0:controls.target.clone(),p1:new THREE.Vector3(...p),t1:new THREE.Vector3(...t),s:0};}
-document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>goView(...V[b.dataset.v]));
+document.querySelectorAll('#views button[data-v]').forEach(b=>b.onclick=()=>goView(...V[b.dataset.v]));
 camera.position.set(...V.over[0]); controls.target.set(...V.over[1]);
 goView(...V.A);
 
