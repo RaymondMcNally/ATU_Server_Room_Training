@@ -90,6 +90,11 @@
 <div id="toast"></div>
 <div id="sload"></div>
 
+<script>
+// Show start-up errors on the page instead of hanging on "Loading model…"
+addEventListener('error',e=>{const l=document.getElementById('load'); if(l) l.textContent='Could not start the viewer: '+(e.message||e.error);});
+addEventListener('unhandledrejection',e=>{const l=document.getElementById('load'); if(l) l.textContent='Could not start the viewer: '+(e.reason&&e.reason.message||e.reason);});
+</script>
 <script type="importmap">
 {"imports":{"three":"./lib/three/three.module.js",
  "three/addons/":"./lib/three/addons/",
@@ -102,7 +107,6 @@ import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
 import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {build,partOf} from './equipment.js';
-import {SparkRenderer,SplatMesh} from '@sparkjsdev/spark';
 
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
@@ -298,9 +302,10 @@ function ensureSplat(){
   splatLoading=(async()=>{
     const bytes=await loadScanZip(mb=>sload.textContent=`Loading scan… ${mb.toFixed(0)} of 26 MB`);
     stage='renderer'; sload.textContent='Starting splat renderer…';
+    const {SparkRenderer,SplatMesh}=await import('@sparkjsdev/spark'); ensureSplat.SplatMesh=SplatMesh;
     if(!ensureSplat.spark){ ensureSplat.spark=new SparkRenderer({renderer}); scene.add(ensureSplat.spark); }
     stage='decode'; sload.textContent='Decoding scan…';
-    const m=new SplatMesh({fileBytes:bytes,fileType:'pcsogszip'});
+    const m=new ensureSplat.SplatMesh({fileBytes:bytes,fileType:'pcsogszip'});
     m.matrixAutoUpdate=false; m.matrix.copy(SPLAT_M); m.matrixWorldNeedsUpdate=true; m.visible=false; scene.add(m);
     await m.initialized;
     clearTimeout(watchdog); sload.style.display='none'; splat=m; return m;
