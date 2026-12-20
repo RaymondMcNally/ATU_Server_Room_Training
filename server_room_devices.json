@@ -1,0 +1,2198 @@
+{
+ "units": "metres",
+ "up": "Y",
+ "origin_note": "scan coords shifted by (+11.70, 0, -1.70)",
+ "rack_unit_m": 0.04445,
+ "u1_bottom_m": 0.0939,
+ "racks": [
+  {
+   "id": "A1",
+   "row": "A",
+   "center_x": 0.5076,
+   "width": 0.801,
+   "depth": 1.29,
+   "height": 2.0,
+   "units": 42,
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "A2",
+   "row": "A",
+   "center_x": 1.3088,
+   "width": 0.801,
+   "depth": 1.29,
+   "height": 2.0,
+   "units": 42,
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "A3",
+   "row": "A",
+   "center_x": 2.11,
+   "width": 0.801,
+   "depth": 1.29,
+   "height": 2.0,
+   "units": 42,
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "A4",
+   "row": "A",
+   "center_x": 2.9112,
+   "width": 0.801,
+   "depth": 1.29,
+   "height": 2.0,
+   "units": 42,
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "A5",
+   "row": "A",
+   "center_x": 3.7124,
+   "width": 0.801,
+   "depth": 1.29,
+   "height": 2.0,
+   "units": 42,
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "B1",
+   "row": "B",
+   "center_x": 0.6357,
+   "width": 0.799,
+   "depth": 1.29,
+   "height": 2.0,
+   "units": 42,
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "B2",
+   "row": "B",
+   "center_x": 1.4351,
+   "width": 0.799,
+   "depth": 1.29,
+   "height": 2.0,
+   "units": 42,
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "B3",
+   "row": "B",
+   "center_x": 2.2345,
+   "width": 0.799,
+   "depth": 1.29,
+   "height": 2.0,
+   "units": 42,
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "B4",
+   "row": "B",
+   "center_x": 3.0339,
+   "width": 0.799,
+   "depth": 1.29,
+   "height": 2.0,
+   "units": 42,
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "B5",
+   "row": "B",
+   "center_x": 3.8333,
+   "width": 0.799,
+   "depth": 1.29,
+   "height": 2.0,
+   "units": 42,
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  }
+ ],
+ "devices": [
+  {
+   "id": "DEV_A1_U39",
+   "rack": "A1",
+   "u_bottom": 39,
+   "u_top": 39,
+   "height_u": 1,
+   "type": "Patch panel",
+   "center": [
+    0.5076,
+    1.8052,
+    3.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.12
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A1_U35",
+   "rack": "A1",
+   "u_bottom": 35,
+   "u_top": 36,
+   "height_u": 2,
+   "type": "Shelf with small network devices",
+   "center": [
+    0.5076,
+    1.6497,
+    3.455
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A1_U34",
+   "rack": "A1",
+   "u_bottom": 34,
+   "u_top": 34,
+   "height_u": 1,
+   "type": "Patch panel",
+   "center": [
+    0.5076,
+    1.583,
+    3.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.12
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A1_U32",
+   "rack": "A1",
+   "u_bottom": 32,
+   "u_top": 32,
+   "height_u": 1,
+   "type": "48-port switch",
+   "center": [
+    0.5076,
+    1.4941,
+    3.53
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.3
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A1_U30",
+   "rack": "A1",
+   "u_bottom": 30,
+   "u_top": 30,
+   "height_u": 1,
+   "type": "1U device",
+   "center": [
+    0.5076,
+    1.4052,
+    3.455
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A2_U40",
+   "rack": "A2",
+   "u_bottom": 40,
+   "u_top": 41,
+   "height_u": 2,
+   "type": "2U device",
+   "center": [
+    1.3088,
+    1.8719,
+    3.455
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A2_U37",
+   "rack": "A2",
+   "u_bottom": 37,
+   "u_top": 37,
+   "height_u": 1,
+   "type": "Patch panel",
+   "center": [
+    1.3088,
+    1.7163,
+    3.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.12
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A2_U35",
+   "rack": "A2",
+   "u_bottom": 35,
+   "u_top": 35,
+   "height_u": 1,
+   "type": "1U device",
+   "center": [
+    1.3088,
+    1.6274,
+    3.455
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A2_U24",
+   "rack": "A2",
+   "u_bottom": 24,
+   "u_top": 25,
+   "height_u": 2,
+   "type": "Dell EMC 2U server",
+   "center": [
+    1.3088,
+    1.1607,
+    3.32
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A2_U22",
+   "rack": "A2",
+   "u_bottom": 22,
+   "u_top": 23,
+   "height_u": 2,
+   "type": "Dell EMC 2U server",
+   "center": [
+    1.3088,
+    1.0718,
+    3.32
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A2_U20",
+   "rack": "A2",
+   "u_bottom": 20,
+   "u_top": 21,
+   "height_u": 2,
+   "type": "Dell EMC 2U server",
+   "center": [
+    1.3088,
+    0.9829,
+    3.32
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A2_U17",
+   "rack": "A2",
+   "u_bottom": 17,
+   "u_top": 18,
+   "height_u": 2,
+   "type": "Dell EMC 2U server",
+   "center": [
+    1.3088,
+    0.8496,
+    3.32
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A2_U15",
+   "rack": "A2",
+   "u_bottom": 15,
+   "u_top": 16,
+   "height_u": 2,
+   "type": "Dell EMC 2U server",
+   "center": [
+    1.3088,
+    0.7607,
+    3.32
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A2_U13",
+   "rack": "A2",
+   "u_bottom": 13,
+   "u_top": 14,
+   "height_u": 2,
+   "type": "Dell EMC 2U server",
+   "center": [
+    1.3088,
+    0.6718,
+    3.32
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A2_U12",
+   "rack": "A2",
+   "u_bottom": 12,
+   "u_top": 12,
+   "height_u": 1,
+   "type": "Dell EMC 1U server",
+   "center": [
+    1.3088,
+    0.6051,
+    3.32
+   ],
+   "size": [
+    0.4826,
+    0.043,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A2_U10",
+   "rack": "A2",
+   "u_bottom": 10,
+   "u_top": 11,
+   "height_u": 2,
+   "type": "Dell EMC 2U server",
+   "center": [
+    1.3088,
+    0.5384,
+    3.32
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A2_U08",
+   "rack": "A2",
+   "u_bottom": 8,
+   "u_top": 9,
+   "height_u": 2,
+   "type": "Dell EMC 2U server",
+   "center": [
+    1.3088,
+    0.4495,
+    3.32
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A2_U05",
+   "rack": "A2",
+   "u_bottom": 5,
+   "u_top": 6,
+   "height_u": 2,
+   "type": "UPS",
+   "center": [
+    1.3088,
+    0.3162,
+    3.37
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.62
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A2_U02",
+   "rack": "A2",
+   "u_bottom": 2,
+   "u_top": 3,
+   "height_u": 2,
+   "type": "UPS",
+   "center": [
+    1.3088,
+    0.1828,
+    3.37
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.62
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A3_U24",
+   "rack": "A3",
+   "u_bottom": 24,
+   "u_top": 33,
+   "height_u": 10,
+   "type": "Modular blade / storage enclosure",
+   "center": [
+    2.11,
+    1.3385,
+    3.28
+   ],
+   "size": [
+    0.4826,
+    0.4431,
+    0.8
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A3_U21",
+   "rack": "A3",
+   "u_bottom": 21,
+   "u_top": 21,
+   "height_u": 1,
+   "type": "1U device",
+   "center": [
+    2.11,
+    1.0051,
+    3.455
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A3_U07",
+   "rack": "A3",
+   "u_bottom": 7,
+   "u_top": 8,
+   "height_u": 2,
+   "type": "Dell EMC 2U server",
+   "center": [
+    2.11,
+    0.4051,
+    3.32
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A3_U05",
+   "rack": "A3",
+   "u_bottom": 5,
+   "u_top": 6,
+   "height_u": 2,
+   "type": "Dell EMC 2U server",
+   "center": [
+    2.11,
+    0.3162,
+    3.32
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A3_U03",
+   "rack": "A3",
+   "u_bottom": 3,
+   "u_top": 4,
+   "height_u": 2,
+   "type": "Dell EMC 2U server",
+   "center": [
+    2.11,
+    0.2273,
+    3.32
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A3_U01",
+   "rack": "A3",
+   "u_bottom": 1,
+   "u_top": 2,
+   "height_u": 2,
+   "type": "2U device",
+   "center": [
+    2.11,
+    0.1384,
+    3.455
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A4_U40",
+   "rack": "A4",
+   "u_bottom": 40,
+   "u_top": 40,
+   "height_u": 1,
+   "type": "Switch",
+   "center": [
+    2.9112,
+    1.8497,
+    3.53
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.3
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A4_U35",
+   "rack": "A4",
+   "u_bottom": 35,
+   "u_top": 35,
+   "height_u": 1,
+   "type": "48-port switch",
+   "center": [
+    2.9112,
+    1.6274,
+    3.53
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.3
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A4_U33",
+   "rack": "A4",
+   "u_bottom": 33,
+   "u_top": 33,
+   "height_u": 1,
+   "type": "48-port switch",
+   "center": [
+    2.9112,
+    1.5385,
+    3.53
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.3
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A4_U22",
+   "rack": "A4",
+   "u_bottom": 22,
+   "u_top": 24,
+   "height_u": 3,
+   "type": "Lab equipment (blue front panel)",
+   "center": [
+    2.9112,
+    1.094,
+    3.455
+   ],
+   "size": [
+    0.4826,
+    0.132,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A4_U16",
+   "rack": "A4",
+   "u_bottom": 16,
+   "u_top": 20,
+   "height_u": 5,
+   "type": "Lab equipment chassis",
+   "center": [
+    2.9112,
+    0.8718,
+    3.38
+   ],
+   "size": [
+    0.4826,
+    0.2208,
+    0.6
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A4_U13",
+   "rack": "A4",
+   "u_bottom": 13,
+   "u_top": 15,
+   "height_u": 3,
+   "type": "Lab equipment (blue front panel)",
+   "center": [
+    2.9112,
+    0.694,
+    3.455
+   ],
+   "size": [
+    0.4826,
+    0.1319,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A5_U41",
+   "rack": "A5",
+   "u_bottom": 41,
+   "u_top": 41,
+   "height_u": 1,
+   "type": "1U device",
+   "center": [
+    3.7124,
+    1.8941,
+    3.455
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A5_U38",
+   "rack": "A5",
+   "u_bottom": 38,
+   "u_top": 38,
+   "height_u": 1,
+   "type": "1U device",
+   "center": [
+    3.7124,
+    1.7608,
+    3.455
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_A5_U24",
+   "rack": "A5",
+   "u_bottom": 24,
+   "u_top": 24,
+   "height_u": 1,
+   "type": "24-port switch",
+   "center": [
+    3.7124,
+    1.1385,
+    3.53
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.3
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "DEV_B1_U38",
+   "rack": "B1",
+   "u_bottom": 38,
+   "u_top": 38,
+   "height_u": 1,
+   "type": "Patch panel",
+   "center": [
+    0.6357,
+    1.7608,
+    0.32
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.12
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B1_U35",
+   "rack": "B1",
+   "u_bottom": 35,
+   "u_top": 36,
+   "height_u": 2,
+   "type": "Shelf with small network devices",
+   "center": [
+    0.6357,
+    1.6497,
+    0.485
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B1_U34",
+   "rack": "B1",
+   "u_bottom": 34,
+   "u_top": 34,
+   "height_u": 1,
+   "type": "Patch panel",
+   "center": [
+    0.6357,
+    1.583,
+    0.32
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.12
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B1_U28",
+   "rack": "B1",
+   "u_bottom": 28,
+   "u_top": 32,
+   "height_u": 5,
+   "type": "5U chassis",
+   "center": [
+    0.6357,
+    1.4052,
+    0.56
+   ],
+   "size": [
+    0.4826,
+    0.2209,
+    0.6
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B1_U04",
+   "rack": "B1",
+   "u_bottom": 4,
+   "u_top": 7,
+   "height_u": 4,
+   "type": "UPS battery pack",
+   "center": [
+    0.6357,
+    0.3162,
+    0.57
+   ],
+   "size": [
+    0.4826,
+    0.1764,
+    0.62
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B1_U02",
+   "rack": "B1",
+   "u_bottom": 2,
+   "u_top": 3,
+   "height_u": 2,
+   "type": "APC UPS",
+   "center": [
+    0.6357,
+    0.1828,
+    0.57
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.62
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U38",
+   "rack": "B2",
+   "u_bottom": 38,
+   "u_top": 38,
+   "height_u": 1,
+   "type": "Patch panel",
+   "center": [
+    1.4351,
+    1.7608,
+    0.32
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.12
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U37",
+   "rack": "B2",
+   "u_bottom": 37,
+   "u_top": 37,
+   "height_u": 1,
+   "type": "Switch",
+   "center": [
+    1.4351,
+    1.7163,
+    0.41
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.3
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U33",
+   "rack": "B2",
+   "u_bottom": 33,
+   "u_top": 33,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    1.4351,
+    1.5385,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U32",
+   "rack": "B2",
+   "u_bottom": 32,
+   "u_top": 32,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    1.4351,
+    1.4941,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U31",
+   "rack": "B2",
+   "u_bottom": 31,
+   "u_top": 31,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    1.4351,
+    1.4496,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U30",
+   "rack": "B2",
+   "u_bottom": 30,
+   "u_top": 30,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    1.4351,
+    1.4052,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U29",
+   "rack": "B2",
+   "u_bottom": 29,
+   "u_top": 29,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    1.4351,
+    1.3607,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U28",
+   "rack": "B2",
+   "u_bottom": 28,
+   "u_top": 28,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    1.4351,
+    1.3163,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U27",
+   "rack": "B2",
+   "u_bottom": 27,
+   "u_top": 27,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    1.4351,
+    1.2718,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U25",
+   "rack": "B2",
+   "u_bottom": 25,
+   "u_top": 25,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    1.4351,
+    1.1829,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U24",
+   "rack": "B2",
+   "u_bottom": 24,
+   "u_top": 24,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    1.4351,
+    1.1385,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U17",
+   "rack": "B2",
+   "u_bottom": 17,
+   "u_top": 17,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    1.4351,
+    0.8273,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.043,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U16",
+   "rack": "B2",
+   "u_bottom": 16,
+   "u_top": 16,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    1.4351,
+    0.7829,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.043,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U15",
+   "rack": "B2",
+   "u_bottom": 15,
+   "u_top": 15,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    1.4351,
+    0.7384,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.043,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U14",
+   "rack": "B2",
+   "u_bottom": 14,
+   "u_top": 14,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    1.4351,
+    0.694,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.043,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U12",
+   "rack": "B2",
+   "u_bottom": 12,
+   "u_top": 12,
+   "height_u": 1,
+   "type": "1U device",
+   "center": [
+    1.4351,
+    0.6051,
+    0.485
+   ],
+   "size": [
+    0.4826,
+    0.043,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B2_U03",
+   "rack": "B2",
+   "u_bottom": 3,
+   "u_top": 4,
+   "height_u": 2,
+   "type": "APC UPS",
+   "center": [
+    1.4351,
+    0.2273,
+    0.57
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.62
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B3_U38",
+   "rack": "B3",
+   "u_bottom": 38,
+   "u_top": 38,
+   "height_u": 1,
+   "type": "Patch panel",
+   "center": [
+    2.2345,
+    1.7608,
+    0.32
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.12
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B3_U37",
+   "rack": "B3",
+   "u_bottom": 37,
+   "u_top": 37,
+   "height_u": 1,
+   "type": "Switch",
+   "center": [
+    2.2345,
+    1.7163,
+    0.41
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.3
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B3_U24",
+   "rack": "B3",
+   "u_bottom": 24,
+   "u_top": 33,
+   "height_u": 10,
+   "type": "Modular blade / storage enclosure",
+   "center": [
+    2.2345,
+    1.3385,
+    0.66
+   ],
+   "size": [
+    0.4826,
+    0.4431,
+    0.8
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B3_U21",
+   "rack": "B3",
+   "u_bottom": 21,
+   "u_top": 21,
+   "height_u": 1,
+   "type": "1U device",
+   "center": [
+    2.2345,
+    1.0051,
+    0.485
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B3_U18",
+   "rack": "B3",
+   "u_bottom": 18,
+   "u_top": 19,
+   "height_u": 2,
+   "type": "Dell 2U server",
+   "center": [
+    2.2345,
+    0.894,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B3_U16",
+   "rack": "B3",
+   "u_bottom": 16,
+   "u_top": 17,
+   "height_u": 2,
+   "type": "Dell 2U server",
+   "center": [
+    2.2345,
+    0.8051,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B3_U03",
+   "rack": "B3",
+   "u_bottom": 3,
+   "u_top": 4,
+   "height_u": 2,
+   "type": "APC UPS",
+   "center": [
+    2.2345,
+    0.2273,
+    0.57
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.62
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U38",
+   "rack": "B4",
+   "u_bottom": 38,
+   "u_top": 38,
+   "height_u": 1,
+   "type": "Patch panel",
+   "center": [
+    3.0339,
+    1.7608,
+    0.32
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.12
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U37",
+   "rack": "B4",
+   "u_bottom": 37,
+   "u_top": 37,
+   "height_u": 1,
+   "type": "Switch",
+   "center": [
+    3.0339,
+    1.7163,
+    0.41
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.3
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U32",
+   "rack": "B4",
+   "u_bottom": 32,
+   "u_top": 32,
+   "height_u": 1,
+   "type": "Dell EMC 1U server",
+   "center": [
+    3.0339,
+    1.4941,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U31",
+   "rack": "B4",
+   "u_bottom": 31,
+   "u_top": 31,
+   "height_u": 1,
+   "type": "Dell EMC 1U server",
+   "center": [
+    3.0339,
+    1.4496,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U30",
+   "rack": "B4",
+   "u_bottom": 30,
+   "u_top": 30,
+   "height_u": 1,
+   "type": "Dell EMC 1U server",
+   "center": [
+    3.0339,
+    1.4052,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U28",
+   "rack": "B4",
+   "u_bottom": 28,
+   "u_top": 28,
+   "height_u": 1,
+   "type": "Dell EMC 1U server",
+   "center": [
+    3.0339,
+    1.3163,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U27",
+   "rack": "B4",
+   "u_bottom": 27,
+   "u_top": 27,
+   "height_u": 1,
+   "type": "Dell EMC 1U server",
+   "center": [
+    3.0339,
+    1.2718,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U26",
+   "rack": "B4",
+   "u_bottom": 26,
+   "u_top": 26,
+   "height_u": 1,
+   "type": "Dell EMC 1U server",
+   "center": [
+    3.0339,
+    1.2274,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U24",
+   "rack": "B4",
+   "u_bottom": 24,
+   "u_top": 24,
+   "height_u": 1,
+   "type": "HPE 1U server",
+   "center": [
+    3.0339,
+    1.1385,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U23",
+   "rack": "B4",
+   "u_bottom": 23,
+   "u_top": 23,
+   "height_u": 1,
+   "type": "HPE 1U server",
+   "center": [
+    3.0339,
+    1.094,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U22",
+   "rack": "B4",
+   "u_bottom": 22,
+   "u_top": 22,
+   "height_u": 1,
+   "type": "HPE 1U server",
+   "center": [
+    3.0339,
+    1.0496,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U21",
+   "rack": "B4",
+   "u_bottom": 21,
+   "u_top": 21,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    3.0339,
+    1.0051,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U20",
+   "rack": "B4",
+   "u_bottom": 20,
+   "u_top": 20,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    3.0339,
+    0.9607,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.043,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U19",
+   "rack": "B4",
+   "u_bottom": 19,
+   "u_top": 19,
+   "height_u": 1,
+   "type": "1U server",
+   "center": [
+    3.0339,
+    0.9162,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.043,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U16",
+   "rack": "B4",
+   "u_bottom": 16,
+   "u_top": 17,
+   "height_u": 2,
+   "type": "2U device",
+   "center": [
+    3.0339,
+    0.8051,
+    0.485
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U06",
+   "rack": "B4",
+   "u_bottom": 6,
+   "u_top": 7,
+   "height_u": 2,
+   "type": "2U device",
+   "center": [
+    3.0339,
+    0.3606,
+    0.485
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B4_U03",
+   "rack": "B4",
+   "u_bottom": 3,
+   "u_top": 4,
+   "height_u": 2,
+   "type": "APC UPS",
+   "center": [
+    3.0339,
+    0.2273,
+    0.57
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.62
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B5_U39",
+   "rack": "B5",
+   "u_bottom": 39,
+   "u_top": 39,
+   "height_u": 1,
+   "type": "Patch panel",
+   "center": [
+    3.8333,
+    1.8052,
+    0.32
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.12
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B5_U31",
+   "rack": "B5",
+   "u_bottom": 31,
+   "u_top": 32,
+   "height_u": 2,
+   "type": "2U server",
+   "center": [
+    3.8333,
+    1.4719,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B5_U28",
+   "rack": "B5",
+   "u_bottom": 28,
+   "u_top": 29,
+   "height_u": 2,
+   "type": "2U server",
+   "center": [
+    3.8333,
+    1.3385,
+    0.62
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.72
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B5_U26",
+   "rack": "B5",
+   "u_bottom": 26,
+   "u_top": 26,
+   "height_u": 1,
+   "type": "1U device",
+   "center": [
+    3.8333,
+    1.2274,
+    0.485
+   ],
+   "size": [
+    0.4826,
+    0.0431,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B5_U20",
+   "rack": "B5",
+   "u_bottom": 20,
+   "u_top": 20,
+   "height_u": 1,
+   "type": "Switch",
+   "center": [
+    3.8333,
+    0.9607,
+    0.41
+   ],
+   "size": [
+    0.4826,
+    0.043,
+    0.3
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B5_U17",
+   "rack": "B5",
+   "u_bottom": 17,
+   "u_top": 17,
+   "height_u": 1,
+   "type": "1U device",
+   "center": [
+    3.8333,
+    0.8273,
+    0.485
+   ],
+   "size": [
+    0.4826,
+    0.043,
+    0.45
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "DEV_B5_U02",
+   "rack": "B5",
+   "u_bottom": 2,
+   "u_top": 3,
+   "height_u": 2,
+   "type": "APC UPS",
+   "center": [
+    3.8333,
+    0.1828,
+    0.57
+   ],
+   "size": [
+    0.4826,
+    0.0875,
+    0.62
+   ],
+   "front_normal": [
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "id": "LOOSE_A5_Box",
+   "rack": "A5",
+   "u_bottom": null,
+   "u_top": null,
+   "height_u": null,
+   "type": "Loose box on rack floor",
+   "center": [
+    3.7035,
+    0.335,
+    3.45
+   ],
+   "size": [
+    0.283,
+    0.55,
+    0.3
+   ],
+   "front_normal": [
+    0,
+    0,
+    1
+   ]
+  }
+ ]
+}

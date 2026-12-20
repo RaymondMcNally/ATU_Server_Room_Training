@@ -1,0 +1,47 @@
+# ATU Server Room Training
+
+An interactive 3D model of an ATU training server room pod (two rows of five 42U racks),
+rebuilt from an XGRIDS PortalCam 3D Gaussian Splat scan.
+
+**Live site:** https://raymondmcnally.github.io/ATU_Server_Room_Training/
+
+## What it does
+- Every rack, rail set and device is a separate, clickable object (89 devices).
+- Tap a device to see its rack, U position, type and size, and slide it out on its rails.
+- Dell EMC 2U servers are shown as interactive 3D models. Put one **on the bench** to remove
+  the bezel, hot-swap drives, lift the top cover, pull fans, reseat memory and pull power supplies.
+- Training task on rack A2, U17: replace a failed drive (bay 6, amber LED).
+- Toggle between the 3D models and the original scan, and show the scanned rear cabling.
+
+Device types and U positions were read from the scan and should be checked against the
+room's asset register (`tools/devices.json`).
+
+## Running it
+It needs a web server (it will not run from a double-clicked file). Everything, including
+three.js, is in the repo, so it works offline.
+
+```
+python3 -m http.server 8000 --bind 0.0.0.0
+```
+Then open `http://<computer's IP>:8000` on any device on the network (e.g. Quest headsets).
+
+## Files
+| File | What it is |
+|---|---|
+| `index.html` | Viewer |
+| `server2u.js` | Procedural 2U server with interactive parts |
+| `server_room.obj` / `.mtl` | Rack and device model (metres, Y up, one object per part) |
+| `server_room_devices.json` | Device list with positions, for Unity or other tools |
+| `*.jpg` | Textures taken from the scan |
+| `lib/three/` | three.js r160 (MIT licence) |
+| `tools/` | Scripts that rebuild the model from the scan |
+
+## Rebuilding after correcting the device list
+The scan itself (`scene.ply`, ~360 MB) is not stored here. With it in the working folder:
+```
+python3 tools/ply_to_npy.py scene.ply   # reads the splat
+python3 tools/level_and_align.py        # levels the floor, aligns rows to X
+python3 tools/tex.py                    # renders the front/rear textures
+python3 tools/build_obj.py              # builds the OBJ + device JSON from tools/devices.json
+```
+(Run from the folder holding the scripts' outputs; paths in the scripts are relative.)

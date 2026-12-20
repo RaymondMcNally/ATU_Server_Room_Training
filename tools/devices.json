@@ -1,0 +1,111 @@
+{
+  "_note": "Read from the scan by eye against a 44.45 mm U grid (U1 bottom at 0.094 m). Types are inferred from bezels/logos; confirm with the server lecturers.",
+  "A1": [
+    {"u": 39, "h": 1, "type": "Patch panel"},
+    {"u": 35, "h": 2, "type": "Shelf with small network devices"},
+    {"u": 34, "h": 1, "type": "Patch panel"},
+    {"u": 32, "h": 1, "type": "48-port switch"},
+    {"u": 30, "h": 1, "type": "1U device"}
+  ],
+  "A2": [
+    {"u": 40, "h": 2, "type": "2U device"},
+    {"u": 37, "h": 1, "type": "Patch panel"},
+    {"u": 35, "h": 1, "type": "1U device"},
+    {"u": 24, "h": 2, "type": "Dell EMC 2U server"},
+    {"u": 22, "h": 2, "type": "Dell EMC 2U server"},
+    {"u": 20, "h": 2, "type": "Dell EMC 2U server"},
+    {"u": 17, "h": 2, "type": "Dell EMC 2U server"},
+    {"u": 15, "h": 2, "type": "Dell EMC 2U server"},
+    {"u": 13, "h": 2, "type": "Dell EMC 2U server"},
+    {"u": 12, "h": 1, "type": "Dell EMC 1U server"},
+    {"u": 10, "h": 2, "type": "Dell EMC 2U server"},
+    {"u": 8, "h": 2, "type": "Dell EMC 2U server"},
+    {"u": 5, "h": 2, "type": "UPS"},
+    {"u": 2, "h": 2, "type": "UPS"}
+  ],
+  "A3": [
+    {"u": 24, "h": 10, "type": "Modular blade / storage enclosure"},
+    {"u": 21, "h": 1, "type": "1U device"},
+    {"u": 7, "h": 2, "type": "Dell EMC 2U server"},
+    {"u": 5, "h": 2, "type": "Dell EMC 2U server"},
+    {"u": 3, "h": 2, "type": "Dell EMC 2U server"},
+    {"u": 1, "h": 2, "type": "2U device"}
+  ],
+  "A4": [
+    {"u": 40, "h": 1, "type": "Switch"},
+    {"u": 35, "h": 1, "type": "48-port switch"},
+    {"u": 33, "h": 1, "type": "48-port switch"},
+    {"u": 22, "h": 3, "type": "Lab equipment (blue front panel)"},
+    {"u": 16, "h": 5, "type": "Lab equipment chassis"},
+    {"u": 13, "h": 3, "type": "Lab equipment (blue front panel)"}
+  ],
+  "A5": [
+    {"u": 41, "h": 1, "type": "1U device"},
+    {"u": 38, "h": 1, "type": "1U device"},
+    {"u": 24, "h": 1, "type": "24-port switch"}
+  ],
+  "B1": [
+    {"u": 38, "h": 1, "type": "Patch panel"},
+    {"u": 35, "h": 2, "type": "Shelf with small network devices"},
+    {"u": 34, "h": 1, "type": "Patch panel"},
+    {"u": 28, "h": 5, "type": "5U chassis"},
+    {"u": 4, "h": 4, "type": "UPS battery pack"},
+    {"u": 2, "h": 2, "type": "APC UPS"}
+  ],
+  "B2": [
+    {"u": 38, "h": 1, "type": "Patch panel"},
+    {"u": 37, "h": 1, "type": "Switch"},
+    {"u": 33, "h": 1, "type": "1U server"},
+    {"u": 32, "h": 1, "type": "1U server"},
+    {"u": 31, "h": 1, "type": "1U server"},
+    {"u": 30, "h": 1, "type": "1U server"},
+    {"u": 29, "h": 1, "type": "1U server"},
+    {"u": 28, "h": 1, "type": "1U server"},
+    {"u": 27, "h": 1, "type": "1U server"},
+    {"u": 25, "h": 1, "type": "1U server"},
+    {"u": 24, "h": 1, "type": "1U server"},
+    {"u": 17, "h": 1, "type": "1U server"},
+    {"u": 16, "h": 1, "type": "1U server"},
+    {"u": 15, "h": 1, "type": "1U server"},
+    {"u": 14, "h": 1, "type": "1U server"},
+    {"u": 12, "h": 1, "type": "1U device"},
+    {"u": 3, "h": 2, "type": "APC UPS"}
+  ],
+  "B3": [
+    {"u": 38, "h": 1, "type": "Patch panel"},
+    {"u": 37, "h": 1, "type": "Switch"},
+    {"u": 24, "h": 10, "type": "Modular blade / storage enclosure"},
+    {"u": 21, "h": 1, "type": "1U device"},
+    {"u": 18, "h": 2, "type": "Dell 2U server"},
+    {"u": 16, "h": 2, "type": "Dell 2U server"},
+    {"u": 3, "h": 2, "type": "APC UPS"}
+  ],
+  "B4": [
+    {"u": 38, "h": 1, "type": "Patch panel"},
+    {"u": 37, "h": 1, "type": "Switch"},
+    {"u": 32, "h": 1, "type": "Dell EMC 1U server"},
+    {"u": 31, "h": 1, "type": "Dell EMC 1U server"},
+    {"u": 30, "h": 1, "type": "Dell EMC 1U server"},
+    {"u": 28, "h": 1, "type": "Dell EMC 1U server"},
+    {"u": 27, "h": 1, "type": "Dell EMC 1U server"},
+    {"u": 26, "h": 1, "type": "Dell EMC 1U server"},
+    {"u": 24, "h": 1, "type": "HPE 1U server"},
+    {"u": 23, "h": 1, "type": "HPE 1U server"},
+    {"u": 22, "h": 1, "type": "HPE 1U server"},
+    {"u": 21, "h": 1, "type": "1U server"},
+    {"u": 20, "h": 1, "type": "1U server"},
+    {"u": 19, "h": 1, "type": "1U server"},
+    {"u": 16, "h": 2, "type": "2U device"},
+    {"u": 6, "h": 2, "type": "2U device"},
+    {"u": 3, "h": 2, "type": "APC UPS"}
+  ],
+  "B5": [
+    {"u": 39, "h": 1, "type": "Patch panel"},
+    {"u": 31, "h": 2, "type": "2U server"},
+    {"u": 28, "h": 2, "type": "2U server"},
+    {"u": 26, "h": 1, "type": "1U device"},
+    {"u": 20, "h": 1, "type": "Switch"},
+    {"u": 17, "h": 1, "type": "1U device"},
+    {"u": 2, "h": 2, "type": "APC UPS"}
+  ]
+}

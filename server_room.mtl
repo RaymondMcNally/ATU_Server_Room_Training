@@ -1,0 +1,27 @@
+newmtl floor
+Kd 0.42 0.42 0.44
+newmtl rack_frame
+Kd 0.10 0.10 0.11
+newmtl rail
+Kd 0.22 0.22 0.24
+newmtl device_body
+Kd 0.16 0.16 0.18
+newmtl cardboard
+Kd 0.55 0.42 0.28
+newmtl invisible
+Kd 0 0 0
+d 0
+newmtl front_A
+Kd 1 1 1
+map_Kd A_front.jpg
+newmtl front_B
+Kd 1 1 1
+map_Kd B_front.jpg
+newmtl rear_A
+Kd 1 1 1
+map_Kd A_rear.jpg
+map_d A_rear_alpha.jpg
+newmtl rear_B
+Kd 1 1 1
+map_Kd B_rear.jpg
+map_d B_rear_alpha.jpg
