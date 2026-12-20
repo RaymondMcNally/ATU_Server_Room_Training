@@ -8,9 +8,14 @@ rebuilt from an XGRIDS PortalCam 3D Gaussian Splat scan.
 ## What it does
 - Every rack, rail set and device is a separate, clickable object (89 devices).
 - Tap a device to see its rack, U position, type and size, and slide it out on its rails.
-- Dell EMC 2U servers are shown as interactive 3D models. Put one **on the bench** to remove
-  the bezel, hot-swap drives, lift the top cover, pull fans, reseat memory and pull power supplies.
-- Training task on rack A2, U17: replace a failed drive (bay 6, amber LED).
+- Every identified device is an interactive 3D model (`equipment.js`): Dell-style, HPE-style and
+  generic 1U/2U servers, 24/48-port switches, patch panels, UPS units and battery pack, the 10U blade
+  enclosure, lab trainers, the 5U chassis, the network shelf and generic appliances.
+- Put any device **on the bench** (it slides out and lifts onto a trolley) to work on it: bezels,
+  hot-swap drives, top covers, fans, memory, blades, battery cartridges and power supplies.
+  Switch and patch-panel ports can be patched in the rack.
+- Training tasks (Tasks button): replace a failed drive (A2 U17), replace a UPS battery (B4 U3),
+  and patch a new connection (patch panel A1 U34 → switch A4 U35, port 12).
 - Toggle between the 3D models and the original scan, and show the scanned rear cabling.
 
 Device types and U positions were read from the scan and should be checked against the
@@ -29,7 +34,7 @@ Then open `http://<computer's IP>:8000` on any device on the network (e.g. Quest
 | File | What it is |
 |---|---|
 | `index.html` | Viewer |
-| `server2u.js` | Procedural 2U server with interactive parts |
+| `equipment.js` | Procedural rack equipment with interactive parts |
 | `server_room.obj` / `.mtl` | Rack and device model (metres, Y up, one object per part) |
 | `server_room_devices.json` | Device list with positions, for Unity or other tools |
 | `*.jpg` | Textures taken from the scan |

@@ -41,6 +41,9 @@
   #hands{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
   #task ol{margin:8px 0 0;padding-left:20px} #task li{margin:3px 0;color:var(--mute)} #task li.done{color:#5fd38a;text-decoration:line-through}
   #task b{color:var(--acc2)} .fault{color:var(--acc2);font-size:13px;margin-top:2px}
+  #tasks{position:fixed;top:56px;right:12px;width:min(320px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:12px;display:none;padding-bottom:8px;backdrop-filter:blur(6px)}
+  #tasks .rk{color:var(--acc2);font-weight:600;font-size:12px}
+  #tasks .tk{padding:8px 12px;border-top:1px solid var(--line)} #tasks .tt{font-weight:600} #tasks .ts{color:var(--mute);font-size:12.5px;margin:2px 0 6px}
   #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#101820f2;border:1px solid var(--acc);padding:8px 14px;border-radius:10px;display:none;font-size:13.5px;max-width:90vw;text-align:center}
   #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute)}
   @media (max-width:640px){#views{max-width:100vw;right:12px} #info{bottom:64px} header .sub{display:none}}
@@ -50,10 +53,11 @@
 <canvas id="c"></canvas>
 <div id="load">Loading model…</div>
 <header>
-  <div><h1>ATU Server Room · Rack Model</h1><div class="sub">Built from a PortalCam 3D scan · tap a device to inspect it, put Dell 2U servers on the bench</div></div>
+  <div><h1>ATU Server Room · Rack Model</h1><div class="sub">Built from a PortalCam 3D scan · tap any device to inspect it or work on it on the bench</div></div>
   <div class="grow"></div>
-  <button id="bModel" class="on" title="Swap Dell 2U servers between 3D models and the scan">3D models</button>
+  <button id="bModel" class="on" title="Switch between 3D equipment models and the original scan">3D models</button>
   <button id="bCab" class="on" title="Show the scanned rear cabling">Cabling</button>
+  <button id="bTasks">Tasks</button>
   <button id="bList">Devices</button>
 </header>
 <div id="views">
@@ -77,6 +81,7 @@
   <div class="note">Device type read from the scan (bezels, logos, U height). Confirm against the room's asset register.</div>
 </div>
 <div id="list"><input id="q" placeholder="Search devices (e.g. Dell, UPS, B4)"><div class="items" id="items"></div></div>
+<div id="tasks"><div class="rk" style="margin:12px 12px 4px">Training tasks</div><div id="taskItems"></div></div>
 <div id="tip"></div>
 <div id="toast"></div>
 
@@ -90,7 +95,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
 import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {buildLight,buildDetailed,partOf} from './server2u.js';
+import {build,partOf} from './equipment.js';
 
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
@@ -125,31 +130,52 @@ root.traverse(o=>{
   if(!o.isMesh) return;
   if(o.name.startsWith('DEV_')||o.name.startsWith('LOOSE_')){
     o.material=(Array.isArray(o.material)?o.material:[o.material]).map(m=>m.clone());
-    o.userData={info:byId[o.name],home:o.position.clone(),out:0,target:0};
+    o.userData={info:byId[o.name],home:o.position.clone(),out:0,target:0,lift:0,liftTarget:0};
     devices.push(o);
   }
   if(o.name.startsWith('CABLING_')) cabling.push(o);
   const rk=(o.name.match(/_(A\d|B\d)/)||[])[1]; if(rk)(racks[rk]??=[]).push(o);
 });
 
-// ---- procedural 3D models for the Dell EMC 2U servers ----
-const FAULT={id:'DEV_A2_U17',bay:6};
+// ---- procedural 3D equipment models ----
+const FAULTS={DEV_A2_U17:{kind:'drive',arg:6,text:'Drive fault – bay 6 (amber LED)'},DEV_B4_U03:{kind:'battery',text:'UPS battery fault – replace battery'}};
+const FREE_PORTS={DEV_A1_U34:[12],DEV_A4_U35:[12]};
+const TASKS=[
+ {title:'Replace the failed drive',steps:[
+  {dev:'DEV_A2_U17',ev:'bezel_off',label:'Server A2 U17: remove the front bezel'},
+  {dev:'DEV_A2_U17',ev:'drive_out_faulty',label:'Eject the drive with the amber LED (bay 6)'},
+  {dev:'DEV_A2_U17',ev:'drive_replaced',label:'Insert the replacement drive'},
+  {dev:'DEV_A2_U17',ev:'bezel_on',label:'Refit the bezel'}]},
+ {title:'Replace the UPS battery',steps:[
+  {dev:'DEV_B4_U03',ev:'bezel_off',label:'UPS B4 U3: remove the front bezel'},
+  {dev:'DEV_B4_U03',ev:'battery_out_faulty',label:'Pull out the failed battery cartridge'},
+  {dev:'DEV_B4_U03',ev:'battery_replaced',label:'Fit the new cartridge'},
+  {dev:'DEV_B4_U03',ev:'bezel_on',label:'Refit the bezel'}]},
+ {title:'Patch a new connection',steps:[
+  {dev:'DEV_A1_U34',ev:'plug',arg:12,label:'Patch panel A1 U34: connect port 12'},
+  {dev:'DEV_A4_U35',ev:'plug',arg:12,label:'Switch A4 U35: connect port 12'}]}];
+TASKS.forEach(t=>t.idx=0);
+const HINTS={server:'Tap parts: bezel, drives, top cover, fans, memory, power supplies.',switch:'Tap a port to patch or unpatch it; the power supply pulls out at the rear.',
+ patch:'Tap a port to patch or unpatch it.',ups:'Tap the front bezel, then the battery cartridges.',battery:'Tap the front bezel, then the battery cartridges.',
+ enclosure:'Tap a blade to pull it out; power supplies pull out at the rear.',appliance:'Tap the top cover, then the module inside.',shelf:'Tap a device to lift it off the shelf.'};
 const modelled=[]; let modelsOn=true, bench=null, outline=null;
 const bModel=document.getElementById('bModel');
 for(const o of devices){
-  const d=o.userData.info; if(!/dell/i.test(d.type)||!/2U server/i.test(d.type)) continue;
+  const d=o.userData.info; const f=FAULTS[o.name];
+  if(f){ d.faultKind=f.kind; d.faultArg=f.arg; d.fault=f.text; }
+  d.freePorts=FREE_PORTS[o.name]||[];
+  const emit=(e,arg)=>taskEvent(o,e,arg);
+  const model=build(d,{emit}); if(!model) continue;
   const n=d.front_normal[2], holder=new THREE.Group();
   holder.position.set(d.center[0], d.center[1]-d.size[1]/2, d.center[2]+n*d.size[2]/2);
   if(n<0) holder.rotation.y=Math.PI;
-  const light=buildLight(d.height_u); holder.add(light);
-  if(o.name===FAULT.id){ d.fault=`Drive fault – bay ${FAULT.bay} (amber LED)`;
-    const a=new THREE.Mesh(new THREE.BoxGeometry(0.012,0.003,0.002),new THREE.MeshStandardMaterial({color:0xffa020,emissive:0xffa020,emissiveIntensity:2.2}));
-    a.position.set(0.2293,0.016,0.006); light.add(a); }
-  o.add(holder); o.userData.model={holder,light,detail:null}; modelled.push(o);
+  holder.add(model.group); o.add(holder);
+  o.userData.model={holder,model,detail:null,emit,kind:model.kind}; modelled.push(o);
 }
+const active=o=>{const M=o?.userData.model; return M?(M.detail&&bench===o?M.detail:M.model):null;};
 function applyModels(){ for(const o of modelled){ o.material.forEach(m=>m.visible=!modelsOn); o.userData.model.holder.visible=modelsOn; } }
 applyModels();
-bModel.onclick=()=>{ if(bench) fromBench(); modelsOn=!modelsOn; bModel.classList.toggle('on',modelsOn); applyModels(); };
+bModel.onclick=()=>{ if(bench) fromBench(); modelsOn=!modelsOn; bModel.classList.toggle('on',modelsOn); applyModels(); updHands(); };
 function setOutline(o){
   if(outline){ outline.parent?.remove(outline); outline.geometry.dispose(); outline=null; }
   if(!o) return; const d=o.userData.info;
@@ -157,50 +183,59 @@ function setOutline(o){
   outline.position.set(...d.center); o.add(outline);
 }
 const toastEl=document.getElementById('toast'); let toastT=0;
-function toast(m){ toastEl.textContent=m; toastEl.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>toastEl.style.display='none',2600); }
-const STEPS=[['bezel_off','Remove the front bezel'],['drive_out',`Eject the drive with the amber LED (bay ${FAULT.bay})`],['drive_replaced','Insert the replacement drive'],['bezel_on','Refit the bezel']];
-const done=new Set();
-function taskEvent(o,e,p){
-  if(o.name!==FAULT.id) return;
-  if(e==='drive_out'&&!p.failed) return;
-  if(e==='bezel_on'&&!done.has('drive_replaced')) return;
-  if(STEPS.some(s=>s[0]===e)) done.add(e);
-  if(done.size===STEPS.length) toast('Task complete – drive replaced and array rebuilding');
-  updHands();
+function toast(m){ toastEl.textContent=m; toastEl.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>toastEl.style.display='none',2800); }
+function taskEvent(o,e,arg){
+  for(const t of TASKS){ const s=t.steps[t.idx];
+    if(s&&s.dev===o.name&&s.ev===e&&(s.arg==null||s.arg===arg)){ t.idx++; if(t.idx===t.steps.length) setTimeout(()=>toast(`Task complete – ${t.title.toLowerCase()}`),900); } }
+  updHands(); renderTasks();
 }
+const taskHtml=t=>`<div style="margin-top:10px"><b>Task:</b> ${t.title.toLowerCase()}</div><ol>`+t.steps.map((s,i)=>`<li class="${i<t.idx?'done':''}">${s.label}</li>`).join('')+'</ol>';
 function updHands(){
   const el=document.getElementById('hands'), M=sel?.userData.model;
   if(!M||!modelsOn){ el.style.display='none'; return; }
   el.style.display='block';
   document.getElementById('bBench').textContent= bench===sel?'Return to rack':'Work on bench';
-  const t=document.getElementById('task');
-  if(sel.name===FAULT.id) t.innerHTML='<div style="margin-top:10px"><b>Task:</b> replace the failed drive</div><ol>'+STEPS.map(s=>`<li class="${done.has(s[0])?'done':''}">${s[1]}</li>`).join('')+'</ol>';
-  else t.innerHTML='<div class="note" style="margin-top:10px">'+(bench===sel?'Tap parts to operate them: bezel, drives, top cover, fans, memory, power supplies.':'Put it on the bench to open it up and work on its parts.')+'</div>';
+  const mine=TASKS.filter(t=>t.steps.some(s=>s.dev===sel.name));
+  const hint=(bench===sel||M.kind==='switch'||M.kind==='patch'||M.kind==='ups')?HINTS[M.kind]:'Put it on the bench to open it up and work on its parts.';
+  document.getElementById('task').innerHTML=mine.map(taskHtml).join('')+`<div class="note" style="margin-top:10px">${hint}</div>`;
 }
+// bench: slide the device out and lift it to working height on a trolley
+const BENCH_OUT=0.95, BENCH_Y=0.92;
 function toBench(o){
   if(bench&&bench!==o) fromBench();
   const M=o.userData.model; if(!M) return;
-  if(!M.detail){ M.detail=buildDetailed({units:o.userData.info.height_u,failedBay:o.name===FAULT.id?FAULT.bay:-1,onEvent:(e,p)=>taskEvent(o,e,p)}); M.holder.add(M.detail.group); }
-  M.light.visible=false; M.detail.group.visible=true; o.userData.target=0.95; bench=o;
-  const d=o.userData.info, n=new THREE.Vector3(...d.front_normal);
-  trolley.position.set(d.center[0],0,d.center[2]+n.z*0.95); trolley.scale.y=Math.max(0.2,d.center[1]-d.size[1]/2); trolley.visible=true;
-  const c=new THREE.Vector3(...d.center).addScaledVector(n,0.95);
-  goView(c.clone().addScaledVector(n,0.62).add(new THREE.Vector3(0.22,0.42,0)).toArray(), c.toArray());
+  if(M.model.benchDetail&&!M.detail){ M.detail=build(o.userData.info,{detail:true,emit:M.emit}); M.holder.add(M.detail.group); }
+  if(M.detail){ M.model.group.visible=false; M.detail.group.visible=true; }
+  const d=o.userData.info, n=new THREE.Vector3(...d.front_normal), bottom=d.center[1]-d.size[1]/2;
+  o.userData.target=BENCH_OUT; o.userData.liftTarget=BENCH_Y-bottom; bench=o;
+  trolley.position.set(d.center[0],0,d.center[2]+n.z*BENCH_OUT); trolley.visible=true;
+  const c=new THREE.Vector3(d.center[0],BENCH_Y+d.size[1]/2,d.center[2]).addScaledVector(n,BENCH_OUT);
+  const k=0.6+d.size[1]*1.4;
+  goView(c.clone().addScaledVector(n,k).add(new THREE.Vector3(0.22,0.4+d.size[1]*0.6,0)).toArray(), c.toArray());
   document.getElementById('bSlide').textContent='Push in';
   updHands();
 }
 function fromBench(){
   const o=bench; if(!o) return; const M=o.userData.model;
-  M.detail.reset(); M.detail.group.visible=false; M.light.visible=true; o.userData.target=0; bench=null; trolley.visible=false;
+  if(M.detail){ M.detail.reset(); M.detail.group.visible=false; M.model.group.visible=true; }
+  o.userData.target=0; o.userData.liftTarget=0; bench=null; trolley.visible=false;
   document.getElementById('bSlide').textContent='Slide out'; updHands();
 }
 document.getElementById('bBench').onclick=()=>{ if(!sel) return; if(bench===sel) fromBench(); else toBench(sel); };
-// service trolley shown under a server on the bench (unit height, scaled to the device's height)
+// service trolley (top at bench height)
 const trolley=new THREE.Group(); trolley.visible=false; scene.add(trolley);
 { const m=new THREE.MeshStandardMaterial({color:0x5a6270,metalness:.6,roughness:.4});
-  const top=new THREE.Mesh(new THREE.BoxGeometry(0.56,0.02,0.8),m); top.position.y=0.99; trolley.add(top);
-  const shelf=new THREE.Mesh(new THREE.BoxGeometry(0.56,0.02,0.8),m); shelf.position.y=0.25; trolley.add(shelf);
-  for(const x of[-0.26,0.26])for(const z of[-0.38,0.38]){const l=new THREE.Mesh(new THREE.BoxGeometry(0.025,1,0.025),m);l.position.set(x,0.5,z);trolley.add(l);} }
+  const top=new THREE.Mesh(new THREE.BoxGeometry(0.62,0.02,0.86),m); top.position.y=BENCH_Y-0.01; trolley.add(top);
+  const shelf=new THREE.Mesh(new THREE.BoxGeometry(0.62,0.02,0.86),m); shelf.position.y=0.22; trolley.add(shelf);
+  for(const x of[-0.29,0.29])for(const z of[-0.41,0.41]){const l=new THREE.Mesh(new THREE.BoxGeometry(0.025,BENCH_Y-0.02,0.025),m);l.position.set(x,(BENCH_Y-0.02)/2,z);trolley.add(l);} }
+// tasks panel
+function renderTasks(){
+  const el=document.getElementById('taskItems'); if(!el) return;
+  el.innerHTML=TASKS.map((t,i)=>{const s=t.steps[t.idx]; return `<div class="tk"><div class="tt">${t.title}</div><div class="ts">${s?`Step ${t.idx+1} of ${t.steps.length}: ${s.label}`:'Complete ✓'}</div>${s?`<button data-t="${i}">Go to it</button>`:''}</div>`;}).join('');
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const t=TASKS[+b.dataset.t], s=t.steps[t.idx]; const o=devices.find(x=>x.name===s.dev);
+    if(!o.visible&&iso) document.getElementById('bIso').click(); document.getElementById('tasks').style.display='none';
+    select(o); const k=o.userData.model.kind; if(k==='switch'||k==='patch'){ select(o,true); } else toBench(o); });
+}
 const visChain=o=>{ for(;o;o=o.parent) if(!o.visible) return false; return true; };
 
 // views
@@ -237,7 +272,7 @@ function select(o,focus=false){
 document.getElementById('bClose').onclick=()=>select(null);
 document.getElementById('bSlide').onclick=()=>{
   if(!sel) return; if(bench===sel){fromBench();return;} const d=sel.userData.info;
-  sel.userData.target=sel.userData.target>0?0:Math.min(0.55,d.size[2]*0.75);
+  sel.userData.target=sel.userData.target>0?0:Math.min(0.55,d.size[2]*0.75); sel.userData.liftTarget=0;
   document.getElementById('bSlide').textContent=sel.userData.target>0?'Push in':'Slide out';
 };
 document.getElementById('bIso').onclick=()=>{
@@ -254,17 +289,19 @@ document.getElementById('bCab').onclick=e=>{cabOn=!cabOn;e.target.classList.togg
 // picking
 const ray=new THREE.Raycaster(), ptr=new THREE.Vector2(); let down=null;
 function setPtr(ev){const r=canvas.getBoundingClientRect();ptr.set((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1);}
-function pickPart(ev){ if(!bench) return null; setPtr(ev); ray.setFromCamera(ptr,camera);
-  for(const h of ray.intersectObject(bench.userData.model.detail.group,true)){ if(!visChain(h.object)) continue; return partOf(h.object)||null; } return null; }
+let lastHit=null;
+function pickPart(ev){ if(!modelsOn) return null; const tgt=bench||sel; const m=active(tgt); if(!m) return null;
+  setPtr(ev); ray.setFromCamera(ptr,camera);
+  for(const h of ray.intersectObject(m.group,true)){ if(!visChain(h.object)) continue; lastHit=h; return partOf(h.object)||null; } return null; }
 function pick(ev){setPtr(ev);
   ray.setFromCamera(ptr,camera); const h=ray.intersectObjects(devices.filter(o=>o.visible),false); return h[0]?.object||null;}
 canvas.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
 canvas.addEventListener('pointerup',e=>{ if(!down) return; const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]); down=null;
-  if(moved<6){ const p=pickPart(e); if(p){ const m=bench.userData.model.detail.click(p); if(m) toast(m); return; }
+  if(moved<6){ const p=pickPart(e); if(p){ const m=active(bench||sel).click(p,lastHit); if(m) toast(m); return; }
     const o=pick(e); select(o);} });
 const tip=document.getElementById('tip'); let hov=null;
 canvas.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return;
-  const pp=pickPart(e); if(pp){ tip.style.display='block'; tip.style.left=e.clientX+12+'px'; tip.style.top=e.clientY+12+'px'; tip.textContent=pp.userData.part.name; canvas.style.cursor='pointer'; return; }
+  const pp=pickPart(e); if(pp){ tip.style.display='block'; tip.style.left=e.clientX+12+'px'; tip.style.top=e.clientY+12+'px'; tip.textContent=pp.userData.part.kind==='ports'&&lastHit?.instanceId!=null?`Port ${lastHit.instanceId+1}`:pp.userData.part.name; canvas.style.cursor='pointer'; return; }
   const o=pick(e);
   if(hov&&hov!==sel) setGlow(hov,0); hov=o;
   if(o){ if(o!==sel) setGlow(o,0x07182e); tip.style.display='block'; tip.style.left=e.clientX+12+'px'; tip.style.top=e.clientY+12+'px';
@@ -285,6 +322,9 @@ function renderList(q=''){
 }
 const list=document.getElementById('list');
 document.getElementById('bList').onclick=()=>{list.style.display=list.style.display==='flex'?'none':'flex';};
+const tasksEl=document.getElementById('tasks');
+document.getElementById('bTasks').onclick=()=>{list.style.display='none';tasksEl.style.display=tasksEl.style.display==='block'?'none':'block';renderTasks();};
+renderTasks();
 document.getElementById('q').oninput=e=>renderList(e.target.value);
 renderList();
 
@@ -294,14 +334,16 @@ renderer.setAnimationLoop(()=>{
   const dt=Math.min(clock.getDelta(),0.05);
   if(fly){fly.s=Math.min(1,fly.s+dt/0.9); const k=fly.s<.5?2*fly.s*fly.s:1-Math.pow(-2*fly.s+2,2)/2;
     camera.position.lerpVectors(fly.p0,fly.p1,k); controls.target.lerpVectors(fly.t0,fly.t1,k); if(fly.s>=1) fly=null;}
-  for(const o of devices){const u=o.userData; if(Math.abs(u.out-u.target)>1e-4){u.out+= (u.target-u.out)*Math.min(1,dt*7);
-      tmp.set(...u.info.front_normal).multiplyScalar(u.out); o.position.copy(u.home).add(tmp);}}
-  if(bench) bench.userData.model.detail.update(dt);
+  for(const o of devices){const u=o.userData; if(Math.abs(u.out-u.target)>1e-4||Math.abs(u.lift-u.liftTarget)>1e-4){
+      u.out+=(u.target-u.out)*Math.min(1,dt*6); u.lift+=(u.liftTarget-u.lift)*Math.min(1,dt*6);
+      tmp.set(...u.info.front_normal).multiplyScalar(u.out); tmp.y+=u.lift; o.position.copy(u.home).add(tmp);}}
+  if(modelsOn) for(const o of modelled){ const m=active(o); m.update(dt); m.tick(dt); }
   controls.update(); renderer.render(scene,camera);
 });
 window.__ready=true;
 window.__api={bench:id=>{select(devices.find(x=>x.name===id));toBench(sel);},
- part:name=>{const p=bench.userData.model.detail.parts.find(q=>q.name===name);const m=bench.userData.model.detail.click(p);toast(m);return m;},
+ part:(name,inst)=>{const m=active(bench||sel);const p=m.parts.find(q=>q.name===name);const r=m.click(p,inst!=null?{instanceId:inst}:null);toast(r);return r;},
+ tasks:()=>TASKS.map(t=>t.idx+'/'+t.steps.length),
  cam:(p,t)=>goView(p,t),
  select:(id,f)=>select(devices.find(x=>x.name===id),f),slide:()=>document.getElementById('bSlide').click(),view:v=>goView(...V[v])};
 </script>
