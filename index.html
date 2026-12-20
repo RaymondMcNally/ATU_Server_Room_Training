@@ -279,23 +279,39 @@ async function loadScanZip(progress){
   }
   return zipStore(files);
 }
+const scanLog=[];
+{ const ce=console.error.bind(console); console.error=(...a)=>{ scanLog.push(a.map(x=>x?.message||String(x)).join(' ')); ce(...a); };
+  addEventListener('error',e=>scanLog.push(e.message||String(e.error)));
+  addEventListener('unhandledrejection',e=>scanLog.push(String(e.reason?.message||e.reason))); }
+function scanFail(stage,e){
+  const msg=(e&&(e.message||String(e)))||'unknown error', extra=scanLog.slice(-2).join(' | ');
+  sload.innerHTML=''; const t=document.createElement('div'); t.textContent=`Could not load the scan (${stage}): ${msg}`+(extra&&extra!==msg?` — ${extra}`:'');
+  const b=document.createElement('button'); b.textContent='Back to training model'; b.style.marginTop='10px'; b.onclick=()=>{ sload.style.display='none'; setMode('model'); };
+  sload.append(t,b); sload.style.display='block';
+}
 function ensureSplat(){
   if(splatLoading) return splatLoading;
-  scene.add(new SparkRenderer({renderer}));
+  if(!renderer.capabilities.isWebGL2){ const e=new Error('this browser has no WebGL2'); scanFail('start',e); return Promise.reject(e); }
   sload.textContent='Loading scan…'; sload.style.display='block';
-  splatLoading=loadScanZip(mb=>sload.textContent=`Loading scan… ${mb.toFixed(0)} MB`).then(bytes=>new Promise((res,rej)=>{
-    sload.textContent='Preparing scan…';
+  let stage='download';
+  const watchdog=setTimeout(()=>{ if(!splat) sload.textContent+=' (still working – large scans can take a minute on phones)'; },25000);
+  splatLoading=(async()=>{
+    const bytes=await loadScanZip(mb=>sload.textContent=`Loading scan… ${mb.toFixed(0)} of 26 MB`);
+    stage='renderer'; sload.textContent='Starting splat renderer…';
+    if(!ensureSplat.spark){ ensureSplat.spark=new SparkRenderer({renderer}); scene.add(ensureSplat.spark); }
+    stage='decode'; sload.textContent='Decoding scan…';
     const m=new SplatMesh({fileBytes:bytes,fileType:'pcsogszip'});
     m.matrixAutoUpdate=false; m.matrix.copy(SPLAT_M); m.matrixWorldNeedsUpdate=true; m.visible=false; scene.add(m);
-    m.initialized.then(()=>{ sload.style.display='none'; splat=m; res(m); }).catch(rej);
-  })).catch(e=>{ sload.textContent='Could not load the scan'; splatLoading=null; throw e; });
+    await m.initialized;
+    clearTimeout(watchdog); sload.style.display='none'; splat=m; return m;
+  })().catch(e=>{ clearTimeout(watchdog); splatLoading=null; scanFail(stage,e); throw e; });
   return splatLoading;
 }
 async function setMode(mode){
   viewMode=mode;
   document.getElementById('vModel').classList.toggle('on',mode==='model');
   document.getElementById('vScan').classList.toggle('on',mode==='scan');
-  if(mode==='scan'){ if(bench) fromBench(); for(const o of devices){ o.userData.target=0; o.userData.liftTarget=0; } try{ await ensureSplat(); }catch(e){ console.error(e); } }
+  if(mode==='scan'){ if(bench) fromBench(); for(const o of devices){ o.userData.target=0; o.userData.liftTarget=0; } try{ await ensureSplat(); }catch(e){ viewMode='model'; document.getElementById('vModel').classList.add('on'); document.getElementById('vScan').classList.remove('on'); return; } }
   const scan=viewMode==='scan';
   root.visible=!scan; if(splat) splat.visible=scan; if(scan) trolley.visible=false;
   document.body.classList.toggle('scan',scan);
