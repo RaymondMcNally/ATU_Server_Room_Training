@@ -44,6 +44,9 @@
   #tasks{position:fixed;top:56px;right:12px;width:min(320px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:12px;display:none;padding-bottom:8px;backdrop-filter:blur(6px)}
   #tasks .rk{color:var(--acc2);font-weight:600;font-size:12px}
   #tasks .tk{padding:8px 12px;border-top:1px solid var(--line)} #tasks .tt{font-weight:600} #tasks .ts{color:var(--mute);font-size:12.5px;margin:2px 0 6px}
+  .seg{display:inline-flex;margin-right:8px} .seg button{border-radius:0} .seg button:first-child{border-radius:8px 0 0 8px} .seg button:last-child{border-radius:0 8px 8px 0;border-left:0}
+  #sload{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#101820f2;border:1px solid var(--line);padding:12px 18px;border-radius:10px;display:none}
+  body.scan #bModel,body.scan #bCab,body.scan #hands,body.scan #bSlide,body.scan #bIso{display:none!important}
   #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#101820f2;border:1px solid var(--acc);padding:8px 14px;border-radius:10px;display:none;font-size:13.5px;max-width:90vw;text-align:center}
   #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute)}
   @media (max-width:640px){#views{max-width:100vw;right:12px} #info{bottom:64px} header .sub{display:none}}
@@ -53,7 +56,7 @@
 <canvas id="c"></canvas>
 <div id="load">Loading model…</div>
 <header>
-  <div><h1>ATU Server Room · Rack Model</h1><div class="sub">Built from a PortalCam 3D scan · tap any device to inspect it or work on it on the bench</div></div>
+  <div><h1>ATU Server Room · Rack Model</h1><div class="sub">Built from a PortalCam 3D scan · switch between the training model and the scan; tap any device to inspect it</div></div>
   <div class="grow"></div>
   <button id="bModel" class="on" title="Switch between 3D equipment models and the original scan">3D models</button>
   <button id="bCab" class="on" title="Show the scanned rear cabling">Cabling</button>
@@ -61,6 +64,7 @@
   <button id="bList">Devices</button>
 </header>
 <div id="views">
+  <span class="seg"><button id="vModel" class="on">Training model</button><button id="vScan">3D scan</button></span>
   <button data-v="A">Row A</button><button data-v="B">Row B</button><button data-v="aisle">Hot aisle</button><button data-v="over">Overview</button>
 </div>
 <div id="info">
@@ -84,10 +88,12 @@
 <div id="tasks"><div class="rk" style="margin:12px 12px 4px">Training tasks</div><div id="taskItems"></div></div>
 <div id="tip"></div>
 <div id="toast"></div>
+<div id="sload"></div>
 
 <script type="importmap">
 {"imports":{"three":"./lib/three/three.module.js",
- "three/addons/":"./lib/three/addons/"}}
+ "three/addons/":"./lib/three/addons/",
+ "@sparkjsdev/spark":"./lib/spark/spark.module.js"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -96,6 +102,7 @@ import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
 import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {build,partOf} from './equipment.js';
+import {SparkRenderer,SplatMesh} from '@sparkjsdev/spark';
 
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
@@ -180,7 +187,7 @@ function setOutline(o){
   if(outline){ outline.parent?.remove(outline); outline.geometry.dispose(); outline=null; }
   if(!o) return; const d=o.userData.info;
   outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(d.size[0]+0.012,d.size[1]+0.008,d.size[2]+0.012)),new THREE.LineBasicMaterial({color:0x3d8bff}));
-  outline.position.set(...d.center); o.add(outline);
+  outline.userData.dev=o; scene.add(outline);
 }
 const toastEl=document.getElementById('toast'); let toastT=0;
 function toast(m){ toastEl.textContent=m; toastEl.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>toastEl.style.display='none',2800); }
@@ -192,7 +199,7 @@ function taskEvent(o,e,arg){
 const taskHtml=t=>`<div style="margin-top:10px"><b>Task:</b> ${t.title.toLowerCase()}</div><ol>`+t.steps.map((s,i)=>`<li class="${i<t.idx?'done':''}">${s.label}</li>`).join('')+'</ol>';
 function updHands(){
   const el=document.getElementById('hands'), M=sel?.userData.model;
-  if(!M||!modelsOn){ el.style.display='none'; return; }
+  if(!M||!modelsOn||viewMode==='scan'){ el.style.display='none'; return; }
   el.style.display='block';
   document.getElementById('bBench').textContent= bench===sel?'Return to rack':'Work on bench';
   const mine=TASKS.filter(t=>t.steps.some(s=>s.dev===sel.name));
@@ -236,6 +243,35 @@ function renderTasks(){
     if(!o.visible&&iso) document.getElementById('bIso').click(); document.getElementById('tasks').style.display='none';
     select(o); const k=o.userData.model.kind; if(k==='switch'||k==='patch'){ select(o,true); } else toBench(o); });
 }
+// ---- 3D scan (Gaussian splat) view ----
+// Matrix taking the scan's own coordinates into the model's (levelled floor, rows along X, metres).
+const SPLAT_M=new THREE.Matrix4().set(0.998198,0.003419,-0.059914,11.700000, 0.003803,-0.999973,0.006289,0.203970, -0.059891,-0.006506,-0.998184,-1.700000, 0,0,0,1);
+let viewMode='model', splat=null, splatLoading=null;
+const sload=document.getElementById('sload');
+function ensureSplat(){
+  if(splatLoading) return splatLoading;
+  scene.add(new SparkRenderer({renderer}));
+  sload.textContent='Loading scan…'; sload.style.display='block';
+  splatLoading=new Promise((res,rej)=>{
+    const m=new SplatMesh({url:'server_room_scan.sog',fileType:'pcsogszip',
+      onProgress:e=>{ sload.textContent=e.lengthComputable?`Loading scan… ${Math.round(e.loaded/e.total*100)}%`:`Loading scan… ${(e.loaded/1e6).toFixed(0)} MB`; }});
+    m.matrixAutoUpdate=false; m.matrix.copy(SPLAT_M); m.matrixWorldNeedsUpdate=true; m.visible=false; scene.add(m);
+    m.initialized.then(()=>{ sload.style.display='none'; splat=m; res(m); }).catch(e=>{ sload.textContent='Could not load the scan'; splatLoading=null; rej(e); });
+  });
+  return splatLoading;
+}
+async function setMode(mode){
+  viewMode=mode;
+  document.getElementById('vModel').classList.toggle('on',mode==='model');
+  document.getElementById('vScan').classList.toggle('on',mode==='scan');
+  if(mode==='scan'){ if(bench) fromBench(); for(const o of devices){ o.userData.target=0; o.userData.liftTarget=0; } try{ await ensureSplat(); }catch(e){ console.error(e); } }
+  const scan=viewMode==='scan';
+  root.visible=!scan; if(splat) splat.visible=scan; if(scan) trolley.visible=false;
+  document.body.classList.toggle('scan',scan);
+  updHands(); if(sel) select(sel);
+}
+document.getElementById('vModel').onclick=()=>setMode('model');
+document.getElementById('vScan').onclick=()=>setMode('scan');
 const visChain=o=>{ for(;o;o=o.parent) if(!o.visible) return false; return true; };
 
 // views
@@ -290,7 +326,7 @@ document.getElementById('bCab').onclick=e=>{cabOn=!cabOn;e.target.classList.togg
 const ray=new THREE.Raycaster(), ptr=new THREE.Vector2(); let down=null;
 function setPtr(ev){const r=canvas.getBoundingClientRect();ptr.set((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1);}
 let lastHit=null;
-function pickPart(ev){ if(!modelsOn) return null; const tgt=bench||sel; const m=active(tgt); if(!m) return null;
+function pickPart(ev){ if(!modelsOn||viewMode==='scan') return null; const tgt=bench||sel; const m=active(tgt); if(!m) return null;
   setPtr(ev); ray.setFromCamera(ptr,camera);
   for(const h of ray.intersectObject(m.group,true)){ if(!visChain(h.object)) continue; lastHit=h; return partOf(h.object)||null; } return null; }
 function pick(ev){setPtr(ev);
@@ -337,6 +373,7 @@ renderer.setAnimationLoop(()=>{
   for(const o of devices){const u=o.userData; if(Math.abs(u.out-u.target)>1e-4||Math.abs(u.lift-u.liftTarget)>1e-4){
       u.out+=(u.target-u.out)*Math.min(1,dt*6); u.lift+=(u.liftTarget-u.lift)*Math.min(1,dt*6);
       tmp.set(...u.info.front_normal).multiplyScalar(u.out); tmp.y+=u.lift; o.position.copy(u.home).add(tmp);}}
+  if(outline){ const o=outline.userData.dev, c=o.userData.info.center; outline.position.set(c[0],c[1],c[2]).add(o.position); }
   if(modelsOn) for(const o of modelled){ const m=active(o); m.update(dt); m.tick(dt); }
   controls.update(); renderer.render(scene,camera);
 });
@@ -344,6 +381,7 @@ window.__ready=true;
 window.__api={bench:id=>{select(devices.find(x=>x.name===id));toBench(sel);},
  part:(name,inst)=>{const m=active(bench||sel);const p=m.parts.find(q=>q.name===name);const r=m.click(p,inst!=null?{instanceId:inst}:null);toast(r);return r;},
  tasks:()=>TASKS.map(t=>t.idx+'/'+t.steps.length),
+ mode:m=>setMode(m), overlay:()=>{root.visible=true; if(splat) splat.visible=true;},
  cam:(p,t)=>goView(p,t),
  select:(id,f)=>select(devices.find(x=>x.name===id),f),slide:()=>document.getElementById('bSlide').click(),view:v=>goView(...V[v])};
 </script>

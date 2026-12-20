@@ -6,6 +6,8 @@ rebuilt from an XGRIDS PortalCam 3D Gaussian Splat scan.
 **Live site:** https://raymondmcnally.github.io/ATU_Server_Room_Training/
 
 ## What it does
+- Switch between the **training model** and the **3D scan** (Gaussian splat, rendered with Spark).
+  The scan is aligned to the model, so devices can still be tapped and identified in scan view.
 - Every rack, rail set and device is a separate, clickable object (89 devices).
 - Tap a device to see its rack, U position, type and size, and slide it out on its rails.
 - Every identified device is an interactive 3D model (`equipment.js`): Dell-style, HPE-style and
@@ -38,7 +40,9 @@ Then open `http://<computer's IP>:8000` on any device on the network (e.g. Quest
 | `server_room.obj` / `.mtl` | Rack and device model (metres, Y up, one object per part) |
 | `server_room_devices.json` | Device list with positions, for Unity or other tools |
 | `*.jpg` | Textures taken from the scan |
-| `lib/three/` | three.js r160 (MIT licence) |
+| `server_room_scan.sog` | The scan, decimated to ~2.2M Gaussians for web and headsets (SOG format) |
+| `lib/three/` | three.js r180 (MIT licence) |
+| `lib/spark/` | Spark Gaussian splat renderer (MIT licence) |
 | `tools/` | Scripts that rebuild the model from the scan |
 
 ## Rebuilding after correcting the device list
