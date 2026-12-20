@@ -248,16 +248,47 @@ function renderTasks(){
 const SPLAT_M=new THREE.Matrix4().set(0.998198,0.003419,-0.059914,11.700000, 0.003803,-0.999973,0.006289,0.203970, -0.059891,-0.006506,-0.998184,-1.700000, 0,0,0,1);
 let viewMode='model', splat=null, splatLoading=null;
 const sload=document.getElementById('sload');
+// The scan is stored unpacked (scan/meta.json + WebP images) and zipped here in the browser
+// (store only, as the images are already compressed) into the SOG bundle Spark reads.
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(b){let c=0xffffffff;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (c^0xffffffff)>>>0;}
+function zipStore(files){
+  const enc=new TextEncoder(), parts=[], central=[]; let off=0;
+  for(const [name,data] of files){
+    const nm=enc.encode(name), crc=crc32(data), lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint32(14,crc,true); lh.setUint32(18,data.length,true); lh.setUint32(22,data.length,true); lh.setUint16(26,nm.length,true);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint32(16,crc,true); ch.setUint32(20,data.length,true); ch.setUint32(24,data.length,true); ch.setUint16(28,nm.length,true); ch.setUint32(42,off,true);
+    parts.push(new Uint8Array(lh.buffer),nm,data); central.push(new Uint8Array(ch.buffer),nm); off+=30+nm.length+data.length;
+  }
+  const cdSize=central.reduce((s,a)=>s+a.length,0), end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true); end.setUint16(8,files.length,true); end.setUint16(10,files.length,true); end.setUint32(12,cdSize,true); end.setUint32(16,off,true);
+  const all=[...parts,...central,new Uint8Array(end.buffer)], out=new Uint8Array(all.reduce((s,a)=>s+a.length,0)); let p=0;
+  for(const a of all){ out.set(a,p); p+=a.length; } return out;
+}
+async function loadScanZip(progress){
+  const metaTxt=await (await fetch('scan/meta.json')).text(), meta=JSON.parse(metaTxt);
+  const names=[...new Set(Object.values(meta).flatMap(v=>(v&&v.files)||[]))];
+  const files=[['meta.json',new TextEncoder().encode(metaTxt)]]; let got=0;
+  for(const n of names){
+    const r=await fetch('scan/'+n); if(!r.ok) throw new Error('missing '+n);
+    const rd=r.body.getReader(), chunks=[]; let len=0;
+    for(;;){ const {done,value}=await rd.read(); if(done) break; chunks.push(value); len+=value.length; got+=value.length; progress(got/1e6); }
+    const buf=new Uint8Array(len); let p=0; for(const c of chunks){ buf.set(c,p); p+=c.length; }
+    files.push([n,buf]);
+  }
+  return zipStore(files);
+}
 function ensureSplat(){
   if(splatLoading) return splatLoading;
   scene.add(new SparkRenderer({renderer}));
   sload.textContent='Loading scan…'; sload.style.display='block';
-  splatLoading=new Promise((res,rej)=>{
-    const m=new SplatMesh({url:'server_room_scan.sog',fileType:'pcsogszip',
-      onProgress:e=>{ sload.textContent=e.lengthComputable?`Loading scan… ${Math.round(e.loaded/e.total*100)}%`:`Loading scan… ${(e.loaded/1e6).toFixed(0)} MB`; }});
+  splatLoading=loadScanZip(mb=>sload.textContent=`Loading scan… ${mb.toFixed(0)} MB`).then(bytes=>new Promise((res,rej)=>{
+    sload.textContent='Preparing scan…';
+    const m=new SplatMesh({fileBytes:bytes,fileType:'pcsogszip'});
     m.matrixAutoUpdate=false; m.matrix.copy(SPLAT_M); m.matrixWorldNeedsUpdate=true; m.visible=false; scene.add(m);
-    m.initialized.then(()=>{ sload.style.display='none'; splat=m; res(m); }).catch(e=>{ sload.textContent='Could not load the scan'; splatLoading=null; rej(e); });
-  });
+    m.initialized.then(()=>{ sload.style.display='none'; splat=m; res(m); }).catch(rej);
+  })).catch(e=>{ sload.textContent='Could not load the scan'; splatLoading=null; throw e; });
   return splatLoading;
 }
 async function setMode(mode){
