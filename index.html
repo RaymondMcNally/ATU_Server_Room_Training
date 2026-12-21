@@ -9,7 +9,7 @@
 <style>
   :root{--bg:#0d1014;--panel:#161b22ee;--line:#2a313b;--ink:#e8ecf1;--mute:#8b96a5;--acc:#3d8bff;--acc2:#ffb020}
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+  html{background:var(--bg)} html,body{margin:0;height:100%;color:var(--ink);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
   #c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
   header{position:fixed;top:0;left:0;right:0;padding:10px 14px calc(10px) 14px;padding-top:max(10px,env(safe-area-inset-top));
     display:flex;align-items:center;gap:10px;background:linear-gradient(#0d1014f0,#0d101400);pointer-events:none}
@@ -100,7 +100,7 @@ addEventListener('unhandledrejection',e=>{const l=document.getElementById('load'
 <script type="importmap">
 {"imports":{"three":"./lib/three/three.module.js",
  "three/addons/":"./lib/three/addons/",
- "@sparkjsdev/spark":"./lib/spark/spark.module.js"}}
+ "playcanvas":"./lib/playcanvas/playcanvas.mjs"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -111,7 +111,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {build,partOf} from './equipment.js';
 
 const canvas=document.getElementById('c');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0d1014);
@@ -249,89 +249,82 @@ function renderTasks(){
     if(!o.visible&&iso) document.getElementById('bIso').click(); document.getElementById('tasks').style.display='none';
     select(o); const k=o.userData.model.kind; if(k==='switch'||k==='patch'){ select(o,true); } else toBench(o); });
 }
-// ---- 3D scan (Gaussian splat) view ----
+// ---- 3D scan view: the Gaussian splat rendered by PlayCanvas (the SuperSplat engine) ----
+// PlayCanvas draws the scan on its own canvas underneath; this three.js canvas stays on top, transparent,
+// so tapping devices and the selection outline still work. The PlayCanvas camera copies the three.js camera.
 // Matrix taking the scan's own coordinates into the model's (levelled floor, rows along X, metres).
 const SPLAT_M=new THREE.Matrix4().set(0.998198,0.003419,-0.059914,11.700000, 0.003803,-0.999973,0.006289,0.203970, -0.059891,-0.006506,-0.998184,-1.700000, 0,0,0,1);
-let viewMode='model', splat=null, splatLoading=null;
-const sload=document.getElementById('sload');
-// The scan is stored unpacked (scan/meta.json + WebP images) and zipped here in the browser
-// (store only, as the images are already compressed) into the SOG bundle Spark reads.
-const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
-function crc32(b){let c=0xffffffff;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (c^0xffffffff)>>>0;}
-function zipStore(files){
-  const enc=new TextEncoder(), parts=[], central=[]; let off=0;
-  for(const [name,data] of files){
-    const nm=enc.encode(name), crc=crc32(data), lh=new DataView(new ArrayBuffer(30));
-    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint32(14,crc,true); lh.setUint32(18,data.length,true); lh.setUint32(22,data.length,true); lh.setUint16(26,nm.length,true);
-    const ch=new DataView(new ArrayBuffer(46));
-    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint32(16,crc,true); ch.setUint32(20,data.length,true); ch.setUint32(24,data.length,true); ch.setUint16(28,nm.length,true); ch.setUint32(42,off,true);
-    parts.push(new Uint8Array(lh.buffer),nm,data); central.push(new Uint8Array(ch.buffer),nm); off+=30+nm.length+data.length;
-  }
-  const cdSize=central.reduce((s,a)=>s+a.length,0), end=new DataView(new ArrayBuffer(22));
-  end.setUint32(0,0x06054b50,true); end.setUint16(8,files.length,true); end.setUint16(10,files.length,true); end.setUint32(12,cdSize,true); end.setUint32(16,off,true);
-  const all=[...parts,...central,new Uint8Array(end.buffer)], out=new Uint8Array(all.reduce((s,a)=>s+a.length,0)); let p=0;
-  for(const a of all){ out.set(a,p); p+=a.length; } return out;
-}
-async function loadScanZip(dir,progress){
-  const metaTxt=await (await fetch(dir+'/meta.json')).text(), meta=JSON.parse(metaTxt);
-  const names=[...new Set(Object.values(meta).flatMap(v=>(v&&v.files)||[]))];
-  const files=[['meta.json',new TextEncoder().encode(metaTxt)]]; let got=0;
-  for(const n of names){
-    const r=await fetch(dir+'/'+n); if(!r.ok) throw new Error('missing '+n);
-    const rd=r.body.getReader(), chunks=[]; let len=0;
-    for(;;){ const {done,value}=await rd.read(); if(done) break; chunks.push(value); len+=value.length; got+=value.length; progress(got/1e6); }
-    const buf=new Uint8Array(len); let p=0; for(const c of chunks){ buf.set(c,p); p+=c.length; }
-    files.push([n,buf]);
-  }
-  return zipStore(files);
-}
-const scanLog=[];
-{ const ce=console.error.bind(console); console.error=(...a)=>{ scanLog.push(a.map(x=>x?.message||String(x)).join(' ')); ce(...a); };
-  addEventListener('error',e=>scanLog.push(e.message||String(e.error)));
-  addEventListener('unhandledrejection',e=>scanLog.push(String(e.reason?.message||e.reason))); }
-function scanFail(stage,e){
-  const msg=(e&&(e.message||String(e)))||'unknown error', extra=scanLog.slice(-2).join(' | ');
-  sload.innerHTML=''; const t=document.createElement('div'); t.textContent=`Could not load the scan (${stage}): ${msg}`+(extra&&extra!==msg?` — ${extra}`:'');
-  const b=document.createElement('button'); b.textContent='Back to training model'; b.style.marginTop='10px'; b.onclick=()=>{ sload.style.display='none'; setMode('model'); };
-  sload.append(t,b); sload.style.display='block';
-}
-// Scan detail: 'full' = all 6.45M Gaussians with Spark's level-of-detail (draws what each device can handle);
-// 'light' = a 2.2M copy for older phones and headsets.
 const SCANS={full:{dir:'scan_full',mb:70,label:'Full detail'},light:{dir:'scan',mb:26,label:'Light'}};
 const lowEnd=/Quest|OculusBrowser|Android|iPhone|iPad/i.test(navigator.userAgent)||(navigator.deviceMemory&&navigator.deviceMemory<=4);
 let scanQ=lowEnd?'light':'full';
 try{ const s=localStorage.getItem('scanQ'); if(s&&SCANS[s]) scanQ=s; }catch(e){}
-const splats={}, allSplats=[];
-function ensureSplat(){
-  if(splats[scanQ]) return splats[scanQ];
-  if(!renderer.capabilities.isWebGL2){ const e=new Error('this browser has no WebGL2'); scanFail('start',e); return Promise.reject(e); }
-  const q=scanQ, S=SCANS[q];
-  sload.textContent='Loading scan…'; sload.style.display='block';
-  let stage='download';
-  const watchdog=setTimeout(()=>{ if(scanQ===q&&sload.style.display==='block') sload.textContent+=' (still working – this can take a minute)'; },30000);
-  const p=(async()=>{
-    const bytes=await loadScanZip(S.dir,mb=>sload.textContent=`Loading scan (${S.label.toLowerCase()})… ${mb.toFixed(0)} of ${S.mb} MB`);
-    stage='renderer'; sload.textContent='Starting splat renderer…';
-    const {SparkRenderer,SplatMesh}=await import('@sparkjsdev/spark');
-    if(!ensureSplat.spark){ ensureSplat.spark=new SparkRenderer({renderer,lodSplatScale:lowEnd?1:1.6}); scene.add(ensureSplat.spark); }
-    stage='decode'; sload.textContent=q==='full'?'Decoding scan and building detail levels…':'Decoding scan…';
-    const m=new SplatMesh({fileBytes:bytes,fileType:'pcsogszip',lod:q==='full'});
-    m.matrixAutoUpdate=false; m.matrix.copy(SPLAT_M); m.matrixWorldNeedsUpdate=true; m.visible=false; scene.add(m); allSplats.push(m);
-    await m.initialized;
-    clearTimeout(watchdog); sload.style.display='none'; return m;
-  })().catch(e=>{ clearTimeout(watchdog); delete splats[q]; scanFail(stage,e); throw e; });
-  splats[q]=p; return p;
+let viewMode='model', pcApp=null, pcCam=null, PC=null, pcCanvas=null;
+const scanEnt={}, scanLoading={};
+const sload=document.getElementById('sload');
+function scanFail(stage,e){
+  const msg=(e&&(e.message||String(e)))||'unknown error';
+  sload.innerHTML=''; const t=document.createElement('div'); t.textContent=`Could not load the scan (${stage}): ${msg}`;
+  const b=document.createElement('button'); b.textContent='Back to training model'; b.style.marginTop='10px'; b.onclick=()=>{ sload.style.display='none'; setMode('model'); };
+  sload.append(t,b); sload.style.display='block';
+}
+async function startPlayCanvas(){
+  if(pcApp) return;
+  PC=await import('./lib/playcanvas/playcanvas.mjs');
+  const c=pcCanvas=document.createElement('canvas'); c.id='pc';
+  c.style.cssText='position:fixed;inset:0;width:100%;height:100%;display:none;z-index:-1';
+  document.body.insertBefore(c,canvas);
+  pcApp=new PC.Application(c,{graphicsDeviceOptions:{antialias:false,alpha:false}});
+  pcApp.graphicsDevice.maxPixelRatio=Math.min(devicePixelRatio,2);
+  pcApp.setCanvasFillMode(PC.FILLMODE_FILL_WINDOW); pcApp.setCanvasResolution(PC.RESOLUTION_AUTO);
+  addEventListener('resize',()=>pcApp.resizeCanvas());
+  pcCam=new PC.Entity('camera');
+  pcCam.addComponent('camera',{clearColor:new PC.Color(0.051,0.063,0.078),fov:camera.fov,nearClip:camera.near,farClip:camera.far});
+  pcApp.root.addChild(pcCam);
+  pcApp.start();
+}
+function loadScan(q){
+  if(scanLoading[q]) return scanLoading[q];
+  const S=SCANS[q], t0=performance.now();
+  sload.textContent=`Loading scan (${S.label.toLowerCase()}, ${S.mb} MB)…`; sload.style.display='block';
+  const tick=setInterval(()=>{ if(sload.style.display==='block'&&!sload.querySelector('button')) sload.textContent=`Loading scan (${S.label.toLowerCase()}, ${S.mb} MB)… ${Math.round((performance.now()-t0)/1000)} s`; },1000);
+  scanLoading[q]=(async()=>{
+    await startPlayCanvas();
+    const asset=new PC.Asset('scan-'+q,'gsplat',{url:S.dir+'/meta.json'});
+    pcApp.assets.add(asset);
+    await new Promise((res,rej)=>{ asset.once('load',res); asset.once('error',err=>rej(new Error(err))); pcApp.assets.load(asset); });
+    const ent=new PC.Entity('scan-'+q);
+    ent.addComponent('gsplat',{asset});
+    const p=new THREE.Vector3(), r=new THREE.Quaternion(), s=new THREE.Vector3(); SPLAT_M.decompose(p,r,s);
+    ent.setLocalPosition(p.x,p.y,p.z); ent.setLocalRotation(r.x,r.y,r.z,r.w);
+    ent.enabled=false; pcApp.root.addChild(ent); scanEnt[q]=ent;
+    clearInterval(tick); sload.style.display='none'; return ent;
+  })().catch(e=>{ clearInterval(tick); delete scanLoading[q]; scanFail('load',e); throw e; });
+  return scanLoading[q];
 }
 async function setMode(mode){
   viewMode=mode;
   document.getElementById('vModel').classList.toggle('on',mode==='model');
   document.getElementById('vScan').classList.toggle('on',mode==='scan');
-  if(mode==='scan'){ if(bench) fromBench(); for(const o of devices){ o.userData.target=0; o.userData.liftTarget=0; } try{ splat=await ensureSplat(); }catch(e){ viewMode='model'; document.getElementById('vModel').classList.add('on'); document.getElementById('vScan').classList.remove('on'); return; } }
-  const scan=viewMode==='scan';
-  root.visible=!scan; allSplats.forEach(m=>m.visible=false); if(splat&&scan) splat.visible=true; if(scan) trolley.visible=false;
   document.getElementById('bQ').textContent='Scan: '+SCANS[scanQ].label;
+  if(mode==='scan'){
+    if(bench) fromBench(); for(const o of devices){ o.userData.target=0; o.userData.liftTarget=0; }
+    try{ await loadScan(scanQ); }catch(e){ viewMode='model'; document.getElementById('vModel').classList.add('on'); document.getElementById('vScan').classList.remove('on'); return; }
+    if(viewMode!=='scan') return;
+  }
+  const scan=viewMode==='scan';
+  root.visible=!scan; if(scan) trolley.visible=false;
+  scene.background=scan?null:new THREE.Color(0x0d1014);
+  for(const [q,ent] of Object.entries(scanEnt)) ent.enabled=scan&&q===scanQ;
+  if(pcApp){ pcCanvas.style.display=scan?'block':'none'; pcApp.autoRender=scan; if(scan) pcApp.resizeCanvas(); }
   document.body.classList.toggle('scan',scan);
   updHands(); if(sel) select(sel);
+}
+// keep the PlayCanvas camera on the three.js camera
+function syncScanCamera(){
+  if(!pcCam||viewMode!=='scan') return;
+  pcCam.setPosition(camera.position.x,camera.position.y,camera.position.z);
+  const q=camera.quaternion; pcCam.setRotation(q.x,q.y,q.z,q.w);
+  pcCam.camera.fov=camera.fov;
 }
 document.getElementById('vModel').onclick=()=>setMode('model');
 document.getElementById('vScan').onclick=()=>setMode('scan');
@@ -439,13 +432,13 @@ renderer.setAnimationLoop(()=>{
       tmp.set(...u.info.front_normal).multiplyScalar(u.out); tmp.y+=u.lift; o.position.copy(u.home).add(tmp);}}
   if(outline){ const o=outline.userData.dev, c=o.userData.info.center; outline.position.set(c[0],c[1],c[2]).add(o.position); }
   if(modelsOn) for(const o of modelled){ const m=active(o); m.update(dt); m.tick(dt); }
-  controls.update(); renderer.render(scene,camera);
+  controls.update(); syncScanCamera(); renderer.render(scene,camera);
 });
 window.__ready=true;
 window.__api={bench:id=>{select(devices.find(x=>x.name===id));toBench(sel);},
  part:(name,inst)=>{const m=active(bench||sel);const p=m.parts.find(q=>q.name===name);const r=m.click(p,inst!=null?{instanceId:inst}:null);toast(r);return r;},
  tasks:()=>TASKS.map(t=>t.idx+'/'+t.steps.length),
- mode:m=>setMode(m), overlay:()=>{root.visible=true; if(splat) splat.visible=true;},
+ mode:m=>setMode(m), overlay:()=>{root.visible=true;},
  cam:(p,t)=>goView(p,t),
  select:(id,f)=>select(devices.find(x=>x.name===id),f),slide:()=>document.getElementById('bSlide').click(),view:v=>goView(...V[v])};
 </script>
