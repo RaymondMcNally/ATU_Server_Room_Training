@@ -40,7 +40,8 @@ Then open `http://<computer's IP>:8000` on any device on the network (e.g. Quest
 | `server_room.obj` / `.mtl` | Rack and device model (metres, Y up, one object per part) |
 | `server_room_devices.json` | Device list with positions, for Unity or other tools |
 | `*.jpg` | Textures taken from the scan |
-| `scan/` | The scan, decimated to ~2.2M Gaussians for web and headsets (unpacked SOG: meta.json + WebP) |
+| `scan_full/` | The full scan, 6.45M Gaussians (unpacked SOG), shown with Spark level-of-detail |
+| `scan/` | Light copy, 2.2M Gaussians, default on phones and headsets |
 | `lib/three/` | three.js r180 (MIT licence) |
 | `lib/spark/` | Spark Gaussian splat renderer (MIT licence) |
 | `tools/` | Scripts that rebuild the model from the scan |

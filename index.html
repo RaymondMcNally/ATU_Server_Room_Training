@@ -46,6 +46,7 @@
   #tasks .tk{padding:8px 12px;border-top:1px solid var(--line)} #tasks .tt{font-weight:600} #tasks .ts{color:var(--mute);font-size:12.5px;margin:2px 0 6px}
   .seg{display:inline-flex;margin-right:8px} .seg button{border-radius:0} .seg button:first-child{border-radius:8px 0 0 8px} .seg button:last-child{border-radius:0 8px 8px 0;border-left:0}
   #sload{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#101820f2;border:1px solid var(--line);padding:12px 18px;border-radius:10px;display:none}
+  body:not(.scan) #bQ{display:none}
   body.scan #bModel,body.scan #bCab,body.scan #hands,body.scan #bSlide,body.scan #bIso{display:none!important}
   #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#101820f2;border:1px solid var(--acc);padding:8px 14px;border-radius:10px;display:none;font-size:13.5px;max-width:90vw;text-align:center}
   #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute)}
@@ -59,6 +60,7 @@
   <div><h1>ATU Server Room · Rack Model</h1><div class="sub">Built from a PortalCam 3D scan · switch between the training model and the scan; tap any device to inspect it</div></div>
   <div class="grow"></div>
   <button id="bModel" class="on" title="Switch between 3D equipment models and the original scan">3D models</button>
+  <button id="bQ" title="Switch between the full-detail scan and a lighter copy for phones and headsets">Scan: Full detail</button>
   <button id="bCab" class="on" title="Show the scanned rear cabling">Cabling</button>
   <button id="bTasks">Tasks</button>
   <button id="bList">Devices</button>
@@ -270,12 +272,12 @@ function zipStore(files){
   const all=[...parts,...central,new Uint8Array(end.buffer)], out=new Uint8Array(all.reduce((s,a)=>s+a.length,0)); let p=0;
   for(const a of all){ out.set(a,p); p+=a.length; } return out;
 }
-async function loadScanZip(progress){
-  const metaTxt=await (await fetch('scan/meta.json')).text(), meta=JSON.parse(metaTxt);
+async function loadScanZip(dir,progress){
+  const metaTxt=await (await fetch(dir+'/meta.json')).text(), meta=JSON.parse(metaTxt);
   const names=[...new Set(Object.values(meta).flatMap(v=>(v&&v.files)||[]))];
   const files=[['meta.json',new TextEncoder().encode(metaTxt)]]; let got=0;
   for(const n of names){
-    const r=await fetch('scan/'+n); if(!r.ok) throw new Error('missing '+n);
+    const r=await fetch(dir+'/'+n); if(!r.ok) throw new Error('missing '+n);
     const rd=r.body.getReader(), chunks=[]; let len=0;
     for(;;){ const {done,value}=await rd.read(); if(done) break; chunks.push(value); len+=value.length; got+=value.length; progress(got/1e6); }
     const buf=new Uint8Array(len); let p=0; for(const c of chunks){ buf.set(c,p); p+=c.length; }
@@ -293,37 +295,47 @@ function scanFail(stage,e){
   const b=document.createElement('button'); b.textContent='Back to training model'; b.style.marginTop='10px'; b.onclick=()=>{ sload.style.display='none'; setMode('model'); };
   sload.append(t,b); sload.style.display='block';
 }
+// Scan detail: 'full' = all 6.45M Gaussians with Spark's level-of-detail (draws what each device can handle);
+// 'light' = a 2.2M copy for older phones and headsets.
+const SCANS={full:{dir:'scan_full',mb:70,label:'Full detail'},light:{dir:'scan',mb:26,label:'Light'}};
+const lowEnd=/Quest|OculusBrowser|Android|iPhone|iPad/i.test(navigator.userAgent)||(navigator.deviceMemory&&navigator.deviceMemory<=4);
+let scanQ=lowEnd?'light':'full';
+try{ const s=localStorage.getItem('scanQ'); if(s&&SCANS[s]) scanQ=s; }catch(e){}
+const splats={}, allSplats=[];
 function ensureSplat(){
-  if(splatLoading) return splatLoading;
+  if(splats[scanQ]) return splats[scanQ];
   if(!renderer.capabilities.isWebGL2){ const e=new Error('this browser has no WebGL2'); scanFail('start',e); return Promise.reject(e); }
+  const q=scanQ, S=SCANS[q];
   sload.textContent='Loading scan…'; sload.style.display='block';
   let stage='download';
-  const watchdog=setTimeout(()=>{ if(!splat) sload.textContent+=' (still working – large scans can take a minute on phones)'; },25000);
-  splatLoading=(async()=>{
-    const bytes=await loadScanZip(mb=>sload.textContent=`Loading scan… ${mb.toFixed(0)} of 26 MB`);
+  const watchdog=setTimeout(()=>{ if(scanQ===q&&sload.style.display==='block') sload.textContent+=' (still working – this can take a minute)'; },30000);
+  const p=(async()=>{
+    const bytes=await loadScanZip(S.dir,mb=>sload.textContent=`Loading scan (${S.label.toLowerCase()})… ${mb.toFixed(0)} of ${S.mb} MB`);
     stage='renderer'; sload.textContent='Starting splat renderer…';
-    const {SparkRenderer,SplatMesh}=await import('@sparkjsdev/spark'); ensureSplat.SplatMesh=SplatMesh;
-    if(!ensureSplat.spark){ ensureSplat.spark=new SparkRenderer({renderer}); scene.add(ensureSplat.spark); }
-    stage='decode'; sload.textContent='Decoding scan…';
-    const m=new ensureSplat.SplatMesh({fileBytes:bytes,fileType:'pcsogszip'});
-    m.matrixAutoUpdate=false; m.matrix.copy(SPLAT_M); m.matrixWorldNeedsUpdate=true; m.visible=false; scene.add(m);
+    const {SparkRenderer,SplatMesh}=await import('@sparkjsdev/spark');
+    if(!ensureSplat.spark){ ensureSplat.spark=new SparkRenderer({renderer,lodSplatScale:lowEnd?1:1.6}); scene.add(ensureSplat.spark); }
+    stage='decode'; sload.textContent=q==='full'?'Decoding scan and building detail levels…':'Decoding scan…';
+    const m=new SplatMesh({fileBytes:bytes,fileType:'pcsogszip',lod:q==='full'});
+    m.matrixAutoUpdate=false; m.matrix.copy(SPLAT_M); m.matrixWorldNeedsUpdate=true; m.visible=false; scene.add(m); allSplats.push(m);
     await m.initialized;
-    clearTimeout(watchdog); sload.style.display='none'; splat=m; return m;
-  })().catch(e=>{ clearTimeout(watchdog); splatLoading=null; scanFail(stage,e); throw e; });
-  return splatLoading;
+    clearTimeout(watchdog); sload.style.display='none'; return m;
+  })().catch(e=>{ clearTimeout(watchdog); delete splats[q]; scanFail(stage,e); throw e; });
+  splats[q]=p; return p;
 }
 async function setMode(mode){
   viewMode=mode;
   document.getElementById('vModel').classList.toggle('on',mode==='model');
   document.getElementById('vScan').classList.toggle('on',mode==='scan');
-  if(mode==='scan'){ if(bench) fromBench(); for(const o of devices){ o.userData.target=0; o.userData.liftTarget=0; } try{ await ensureSplat(); }catch(e){ viewMode='model'; document.getElementById('vModel').classList.add('on'); document.getElementById('vScan').classList.remove('on'); return; } }
+  if(mode==='scan'){ if(bench) fromBench(); for(const o of devices){ o.userData.target=0; o.userData.liftTarget=0; } try{ splat=await ensureSplat(); }catch(e){ viewMode='model'; document.getElementById('vModel').classList.add('on'); document.getElementById('vScan').classList.remove('on'); return; } }
   const scan=viewMode==='scan';
-  root.visible=!scan; if(splat) splat.visible=scan; if(scan) trolley.visible=false;
+  root.visible=!scan; allSplats.forEach(m=>m.visible=false); if(splat&&scan) splat.visible=true; if(scan) trolley.visible=false;
+  document.getElementById('bQ').textContent='Scan: '+SCANS[scanQ].label;
   document.body.classList.toggle('scan',scan);
   updHands(); if(sel) select(sel);
 }
 document.getElementById('vModel').onclick=()=>setMode('model');
 document.getElementById('vScan').onclick=()=>setMode('scan');
+document.getElementById('bQ').onclick=()=>{ scanQ=scanQ==='full'?'light':'full'; document.getElementById('bQ').textContent='Scan: '+SCANS[scanQ].label; try{ localStorage.setItem('scanQ',scanQ); }catch(e){} setMode('scan'); };
 const visChain=o=>{ for(;o;o=o.parent) if(!o.visible) return false; return true; };
 
 // views
