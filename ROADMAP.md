@@ -6,6 +6,7 @@
 - High-detail servers on a workbench; assembly order and set-aside parts
 - Seven fault-finding scenarios with hints, mistakes, critical errors and debriefs
 - Multi-room portal (`rooms/`, `room.json`, shared viewer)
+- Combined view: scanned room with the interactive models in its racks
 - VR stage 1 (WebXR): room-scale, teleport, snap turn, controller and hand-pinch rays, wrist panel
 
 ## Next

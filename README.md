@@ -21,6 +21,9 @@ Open the room in the **Meta Quest browser** and press **Enter VR** (WebXR).
 - The 3D scan view is desktop-only for now; VR uses the training model.
 
 ## What it does
+- **Combined** view: the scanned room (walls, containment, rack frames, cabling) with the interactive models
+  sitting in its racks. The scanned devices are cut out of this copy of the scan (`tools/cut_shell.py`), and the
+  model's rack frames and floor are drawn invisibly so the scanned posts hide what's behind them.
 - Switch between the **training model** and the **3D scan** (Gaussian splat, rendered with PlayCanvas, the SuperSplat engine).
   The scan is aligned to the model, so devices can still be tapped and identified in scan view.
 - Every rack, rail set and device is a separate, clickable object (89 devices).
@@ -80,6 +83,7 @@ so for headsets use the GitHub Pages site or another HTTPS server.
 | `rooms/<id>/devices.json` | Device list per rack (input to the build scripts) |
 | `rooms/<id>/*.jpg` | Textures taken from the scan, and the portal thumbnail |
 | `rooms/<id>/scan_full/`, `scan/` | Full and light scans (unpacked SOG: meta.json + WebP) |
+| `rooms/<id>/shell_full/`, `shell/` | The same scans with the modelled devices cut out, for the Combined view |
 | `lib/three/` | three.js r180 (MIT licence) |
 | `lib/playcanvas/` | PlayCanvas engine 2.25 for the scan view (MIT licence) |
 | `tools/` | Scripts that rebuild a room's model from its scan |

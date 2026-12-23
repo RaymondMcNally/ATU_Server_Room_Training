@@ -27,7 +27,11 @@ Each room is a folder under `rooms/` plus one entry in `rooms/rooms.json`. The s
 ## 5. Build
 - `tex.py` renders the front/rear textures; `build_obj.py` writes the OBJ, MTL and `server_room_devices.json`.
 
-## 6. Register the room
+## 6. Combined view (optional)
+- Follow the steps at the top of `tools/cut_shell.py` to cut the modelled devices out of the scan
+  and add `scan.shell` to `room.json`. Without it, the Combined view uses the whole scan.
+
+## 7. Register the room
 Create `rooms/<id>/room.json` (copy `rooms/sligo-pod-1/room.json`):
 
 | Key | What it is |

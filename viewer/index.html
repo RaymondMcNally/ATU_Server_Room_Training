@@ -46,8 +46,9 @@
   #tasks .tk{padding:8px 12px;border-top:1px solid var(--line)} #tasks .tt{font-weight:600} #tasks .ts{color:var(--mute);font-size:12.5px;margin:2px 0 6px}
   .seg{display:inline-flex;margin-right:8px} .seg button{border-radius:0} .seg button:first-child{border-radius:8px 0 0 8px} .seg button:last-child{border-radius:0 8px 8px 0;border-left:0}
   #sload{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#101820f2;border:1px solid var(--line);padding:12px 18px;border-radius:10px;display:none}
-  body:not(.scan) #bQ{display:none}
+  body:not(.scan):not(.mixed) #bQ{display:none}
   body.scan #bModel,body.scan #bCab,body.scan #hands,body.scan #bSlide,body.scan #bIso{display:none!important}
+  body.mixed #bModel,body.mixed #bCab,body.mixed #bIso{display:none!important}
   #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#101820f2;border:1px solid var(--acc);padding:8px 14px;border-radius:10px;display:none;font-size:13.5px;max-width:90vw;text-align:center}
   #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute)}
   @media (max-width:640px){#views{max-width:100vw;right:12px} #info{bottom:64px} header .sub{display:none}}
@@ -67,7 +68,7 @@
   <button id="bList">Devices</button>
 </header>
 <div id="views">
-  <span class="seg"><button id="vModel" class="on">Training model</button><button id="vScan">3D scan</button></span>
+  <span class="seg"><button id="vModel" class="on">Training model</button><button id="vMixed" title="The scanned room with the interactive models in the racks">Combined</button><button id="vScan">3D scan</button></span>
   <button data-v="A">Row A</button><button data-v="B">Row B</button><button data-v="aisle">Hot aisle</button><button data-v="over">Overview</button>
 </div>
 <div id="info">
@@ -258,6 +259,8 @@ const trolley=new THREE.Group(); trolley.visible=false; scene.add(trolley);
 // Matrix taking the scan's own coordinates into the model's (levelled floor, rows along X, metres).
 const SPLAT_M=new THREE.Matrix4().set(...room.scan.matrix);
 const SCANS={full:{dir:ROOM_DIR+room.scan.full.dir,mb:room.scan.full.mb,label:'Full detail'},light:{dir:ROOM_DIR+room.scan.light.dir,mb:room.scan.light.mb,label:'Light'}};
+// the scan with the modelled devices cut out, for the combined view (falls back to the whole scan)
+const SHELLS=room.scan.shell?{full:{dir:ROOM_DIR+room.scan.shell.full.dir,mb:room.scan.shell.full.mb,label:'Full detail'},light:{dir:ROOM_DIR+room.scan.shell.light.dir,mb:room.scan.shell.light.mb,label:'Light'}}:SCANS;
 const lowEnd=/Quest|OculusBrowser|Android|iPhone|iPad/i.test(navigator.userAgent)||(navigator.deviceMemory&&navigator.deviceMemory<=4);
 let scanQ=lowEnd?'light':'full';
 try{ const s=localStorage.getItem('scanQ'); if(s&&SCANS[s]) scanQ=s; }catch(e){}
@@ -285,53 +288,80 @@ async function startPlayCanvas(){
   pcApp.root.addChild(pcCam);
   pcApp.start();
 }
-function loadScan(q){
-  if(scanLoading[q]) return scanLoading[q];
-  const S=SCANS[q], t0=performance.now();
+function loadScan(q,kind='scan'){
+  const key=kind+'-'+q;
+  if(scanLoading[key]) return scanLoading[key];
+  const S=(kind==='shell'?SHELLS:SCANS)[q], t0=performance.now();
   sload.textContent=`Loading scan (${S.label.toLowerCase()}, ${S.mb} MB)…`; sload.style.display='block';
   const tick=setInterval(()=>{ if(sload.style.display==='block'&&!sload.querySelector('button')) sload.textContent=`Loading scan (${S.label.toLowerCase()}, ${S.mb} MB)… ${Math.round((performance.now()-t0)/1000)} s`; },1000);
-  scanLoading[q]=(async()=>{
+  scanLoading[key]=(async()=>{
     await startPlayCanvas();
-    const asset=new PC.Asset('scan-'+q,'gsplat',{url:S.dir+'/meta.json'});
+    const asset=new PC.Asset(key,'gsplat',{url:S.dir+'/meta.json'});
     pcApp.assets.add(asset);
     await new Promise((res,rej)=>{ asset.once('load',res); asset.once('error',err=>rej(new Error(err))); pcApp.assets.load(asset); });
-    const ent=new PC.Entity('scan-'+q);
+    const ent=new PC.Entity(key);
     ent.addComponent('gsplat',{asset});
     const p=new THREE.Vector3(), r=new THREE.Quaternion(), s=new THREE.Vector3(); SPLAT_M.decompose(p,r,s);
     ent.setLocalPosition(p.x,p.y,p.z); ent.setLocalRotation(r.x,r.y,r.z,r.w);
-    ent.enabled=false; pcApp.root.addChild(ent); scanEnt[q]=ent;
+    ent.enabled=false; pcApp.root.addChild(ent); scanEnt[key]=ent;
     clearInterval(tick); sload.style.display='none'; return ent;
-  })().catch(e=>{ clearInterval(tick); delete scanLoading[q]; scanFail('load',e); throw e; });
-  return scanLoading[q];
+  })().catch(e=>{ clearInterval(tick); delete scanLoading[key]; scanFail('load',e); throw e; });
+  return scanLoading[key];
+}
+// scanned room parts that the combined view takes from the scan instead of the model
+const shellMeshes=[]; root.traverse(o=>{ if(o.isMesh&&(o.name==='Floor'||/^(RACK|RAILS|CABLING)_/.test(o.name))) shellMeshes.push(o); });
+// in the combined view the model's rack frames and floor write depth only: invisible, but they hide
+// the parts of devices that sit behind the scanned posts, so the scan and the models overlap correctly
+const occluderMat=new THREE.MeshBasicMaterial({colorWrite:false});
+function applyRoomVis(){
+  const mixed=viewMode==='mixed';
+  for(const o of shellMeshes){
+    const occ=o.name==='Floor'||o.name.startsWith('RACK_');
+    if(occ){
+      if(mixed&&!o.userData.origMat){ o.userData.origMat=o.material; o.material=occluderMat; o.renderOrder=-1; }
+      if(!mixed&&o.userData.origMat){ o.material=o.userData.origMat; delete o.userData.origMat; o.renderOrder=0; }
+    }
+    if(mixed){ o.visible=occ; continue; }
+    const r=(o.name.match(/_(A\d|B\d)/)||[])[1];
+    o.visible = o.name==='Floor' || ((!iso||r===iso) && (!o.name.startsWith('CABLING_')||cabOn));
+  }
+}
+function setModeButtons(mode){
+  for(const [id,m] of [['vModel','model'],['vMixed','mixed'],['vScan','scan']]) document.getElementById(id).classList.toggle('on',mode===m);
 }
 async function setMode(mode){
-  viewMode=mode;
-  document.getElementById('vModel').classList.toggle('on',mode==='model');
-  document.getElementById('vScan').classList.toggle('on',mode==='scan');
+  const prev=viewMode; viewMode=mode;
+  setModeButtons(mode);
   document.getElementById('bQ').textContent='Scan: '+SCANS[scanQ].label;
-  if(mode==='scan'){
-    if(bench) fromBench(); for(const o of devices){ o.userData.target=0; o.userData.liftTarget=0; }
-    try{ await loadScan(scanQ); }catch(e){ viewMode='model'; document.getElementById('vModel').classList.add('on'); document.getElementById('vScan').classList.remove('on'); return; }
-    if(viewMode!=='scan') return;
+  if(mode!=='model'){
+    if(mode==='scan'){ if(bench) fromBench(); for(const o of devices){ o.userData.target=0; o.userData.liftTarget=0; } }
+    if(mode==='mixed'&&!modelsOn){ modelsOn=true; bModel.classList.add('on'); applyModels(); }
+    try{ await loadScan(scanQ, mode==='mixed'?'shell':'scan'); }catch(e){ viewMode='model'; setModeButtons('model'); applyRoomVis(); return; }
+    if(viewMode!==mode) return;
   }
-  const scan=viewMode==='scan';
+  const scan=viewMode==='scan', mixed=viewMode==='mixed', splat=scan||mixed;
+  if(mixed&&iso){ iso=null; document.getElementById('bIso').textContent='Isolate rack'; root.traverse(o=>{ if(o.isMesh) o.visible=true; }); }
   root.visible=!scan; if(scan) trolley.visible=false;
-  scene.background=scan?null:new THREE.Color(0x0d1014);
-  for(const [q,ent] of Object.entries(scanEnt)) ent.enabled=scan&&q===scanQ;
-  if(pcApp){ pcCanvas.style.display=scan?'block':'none'; pcApp.autoRender=scan; if(scan) pcApp.resizeCanvas(); }
-  document.body.classList.toggle('scan',scan);
+  applyRoomVis();
+  scene.background=splat?null:new THREE.Color(0x0d1014);
+  const want=(mixed?'shell-':'scan-')+scanQ;
+  for(const [k,ent] of Object.entries(scanEnt)) ent.enabled=splat&&k===want;
+  if(pcApp){ pcCanvas.style.display=splat?'block':'none'; pcApp.autoRender=splat; if(splat) pcApp.resizeCanvas(); }
+  document.body.classList.toggle('scan',scan); document.body.classList.toggle('mixed',mixed);
   updHands(); if(sel) select(sel);
+  void prev;
 }
 // keep the PlayCanvas camera on the three.js camera
 function syncScanCamera(){
-  if(!pcCam||viewMode!=='scan') return;
+  if(!pcCam||viewMode==='model') return;
   pcCam.setPosition(camera.position.x,camera.position.y,camera.position.z);
   const q=camera.quaternion; pcCam.setRotation(q.x,q.y,q.z,q.w);
   pcCam.camera.fov=camera.fov;
 }
 document.getElementById('vModel').onclick=()=>setMode('model');
 document.getElementById('vScan').onclick=()=>setMode('scan');
-document.getElementById('bQ').onclick=()=>{ scanQ=scanQ==='full'?'light':'full'; document.getElementById('bQ').textContent='Scan: '+SCANS[scanQ].label; try{ localStorage.setItem('scanQ',scanQ); }catch(e){} setMode('scan'); };
+document.getElementById('vMixed').onclick=()=>setMode('mixed');
+document.getElementById('bQ').onclick=()=>{ scanQ=scanQ==='full'?'light':'full'; document.getElementById('bQ').textContent='Scan: '+SCANS[scanQ].label; try{ localStorage.setItem('scanQ',scanQ); }catch(e){} setMode(viewMode==='model'?'scan':viewMode); };
 const visChain=o=>{ for(;o;o=o.parent) if(!o.visible) return false; return true; };
 
 // views
@@ -442,11 +472,15 @@ vr=initVR({renderer,scene,camera,controls,room,scen,toast,
   getSel:()=>sel, getBench:()=>bench, select:o=>select(o), click:id=>document.getElementById(id).click(),
   pickPartRay:r=>pickPartRay(r), lastHit:()=>lastHit, pickDeviceRay:r=>pickDeviceRay(r),
   clickPart:(p,hit)=>active(bench||sel).click(p,hit), floorTargets:()=>[root],
-  onEnter:()=>{ if(viewMode==='scan') setMode('model'); document.body.classList.add('xr'); },
+  onEnter:()=>{ if(viewMode!=='model') setMode('model'); document.body.classList.add('xr'); },
   onExit:()=>document.body.classList.remove('xr')});
 if(location.hash==='#scenarios') scen.toggle();
 window.__ready=true;
-window.__api={vr:()=>vr, bench:id=>{select(devices.find(x=>x.name===id));toBench(sel);},
+window.__api={vr:()=>vr,
+  // world-space volume of every device model in its rack (for tools/cut_shell.py)
+  deviceBoxes:()=>{ const out=[]; for(const o of modelled){ o.updateMatrixWorld(true); const b=new THREE.Box3().setFromObject(o.userData.model.model.group,true);
+    out.push({id:o.name,min:b.min.toArray(),max:b.max.toArray(),n:o.userData.info.front_normal}); } return out; },
+  bench:id=>{select(devices.find(x=>x.name===id));toBench(sel);},
  part:(name,inst)=>{const m=active(bench||sel);const p=m.parts.find(q=>q.name===name);const r=m.click(p,inst!=null?{instanceId:inst}:null);toast(r);return r;},
  scen:()=>scen, info:id=>{const d=devices.find(x=>x.name===id).userData.info; return {faults:d.faults,freePorts:d.freePorts,hostname:d.hostname,type:d.type,power:d.power};}, rebuild:id=>rebuild(devices.find(x=>x.name===id)),
  turn:()=>document.getElementById('bTurn').click(),

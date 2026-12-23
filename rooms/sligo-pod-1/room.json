@@ -37,7 +37,18 @@
    0,
    0,
    1
-  ]
+  ],
+  "shell": {
+   "full": {
+    "dir": "shell_full",
+    "mb": 58
+   },
+   "light": {
+    "dir": "shell",
+    "mb": 22
+   },
+   "note": "The scan with the modelled devices cut out, for the combined view"
+  }
  },
  "views": {
   "A": [
