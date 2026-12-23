@@ -62,7 +62,7 @@
   <button id="bModel" class="on" title="Switch between 3D equipment models and the original scan">3D models</button>
   <button id="bQ" title="Switch between the full-detail scan and a lighter copy for phones and headsets">Scan: Full detail</button>
   <button id="bCab" class="on" title="Show the scanned rear cabling">Cabling</button>
-  <button id="bTasks">Tasks</button>
+  <button id="bTasks">Scenarios</button>
   <button id="bList">Devices</button>
 </header>
 <div id="views">
@@ -73,6 +73,7 @@
   <div class="k" id="iRack"></div>
   <h2 id="iType"></h2><div class="fault" id="iFault"></div>
   <dl>
+    <dt>Hostname</dt><dd id="iHost"></dd>
     <dt>Position</dt><dd id="iU"></dd>
     <dt>Size</dt><dd id="iSize"></dd>
     <dt>Object</dt><dd id="iId" style="font-family:ui-monospace,monospace;font-size:12px"></dd>
@@ -86,8 +87,7 @@
   </div>
   <div class="note">Device type read from the scan (bezels, logos, U height). Confirm against the room's asset register.</div>
 </div>
-<div id="list"><input id="q" placeholder="Search devices (e.g. Dell, UPS, B4)"><div class="items" id="items"></div></div>
-<div id="tasks"><div class="rk" style="margin:12px 12px 4px">Training tasks</div><div id="taskItems"></div></div>
+<div id="list"><input id="q" placeholder="Search hostname, service tag, type or rack (e.g. atu-db01, UPS, B4)"><div class="items" id="items"></div></div>
 <div id="tip"></div>
 <div id="toast"></div>
 <div id="sload"></div>
@@ -109,6 +109,7 @@ import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
 import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {build,partOf} from './equipment.js';
+import {initScenarios} from './scenarios.js';
 
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
@@ -151,32 +152,26 @@ root.traverse(o=>{
 });
 
 // ---- procedural 3D equipment models ----
-const FAULTS={DEV_A2_U17:{kind:'drive',arg:6,text:'Drive fault – bay 6 (amber LED)'},DEV_B4_U03:{kind:'battery',text:'UPS battery fault – replace battery'}};
-const FREE_PORTS={DEV_A1_U34:[12],DEV_A4_U35:[12]};
-const TASKS=[
- {title:'Replace the failed drive',steps:[
-  {dev:'DEV_A2_U17',ev:'bezel_off',label:'Server A2 U17: remove the front bezel'},
-  {dev:'DEV_A2_U17',ev:'drive_out_faulty',label:'Eject the drive with the amber LED (bay 6)'},
-  {dev:'DEV_A2_U17',ev:'drive_replaced',label:'Insert the replacement drive'},
-  {dev:'DEV_A2_U17',ev:'bezel_on',label:'Refit the bezel'}]},
- {title:'Replace the UPS battery',steps:[
-  {dev:'DEV_B4_U03',ev:'bezel_off',label:'UPS B4 U3: remove the front bezel'},
-  {dev:'DEV_B4_U03',ev:'battery_out_faulty',label:'Pull out the failed battery cartridge'},
-  {dev:'DEV_B4_U03',ev:'battery_replaced',label:'Fit the new cartridge'},
-  {dev:'DEV_B4_U03',ev:'bezel_on',label:'Refit the bezel'}]},
- {title:'Patch a new connection',steps:[
-  {dev:'DEV_A1_U34',ev:'plug',arg:12,label:'Patch panel A1 U34: connect port 12'},
-  {dev:'DEV_A4_U35',ev:'plug',arg:12,label:'Switch A4 U35: connect port 12'}]}];
-TASKS.forEach(t=>t.idx=0);
+// Hostnames and service tags (what students read off labels and look up in the Devices list)
+{ const roles=['web','app','db','file','vm','mail','dc','bkp','mon','dev','lab','print'];
+  const ch='0123456789BCDFGHJKLMNPQRSTVWXYZ'; let k=0;
+  const sorted=[...devices].sort((a,b)=>a.name.localeCompare(b.name));
+  for(const o of sorted){ const d=o.userData.info, t=d.type.toLowerCase(), r=d.rack.toLowerCase();
+    let hsh=0; for(const c of d.id) hsh=(hsh*31+c.charCodeAt(0))>>>0;
+    d.serviceTag=Array.from({length:7},(_,i)=>ch[(hsh>>>(i*4))%ch.length]).join('');
+    if(t.includes('server')){ d.hostname=`atu-${roles[k%roles.length]}${String(Math.floor(k/roles.length)+1).padStart(2,'0')}`; k++; }
+    else if(t.includes('patch panel')) d.hostname=`pp-${r}-u${d.u_bottom}`;
+    else if(t.includes('switch')) d.hostname=`sw-${r}-u${d.u_bottom}`;
+    else if(t.includes('battery')) d.hostname=`ups-${r}-bp`;
+    else if(t.includes('ups')) d.hostname=`ups-${r}`;
+    d.power=true; } }
 const HINTS={server:'Tap parts: bezel, information tag, drives, top cover, then air shroud, fans, risers, heatsinks and memory; power supplies at the rear. Removed parts sit on the bench – tap them to refit.',switch:'Tap a port to patch or unpatch it; the power supply pulls out at the rear.',
  patch:'Tap a port to patch or unpatch it.',ups:'Tap the front bezel, then the battery cartridges.',battery:'Tap the front bezel, then the battery cartridges.',
  enclosure:'Tap a blade to pull it out; power supplies pull out at the rear.',appliance:'Tap the top cover, then the module inside.',shelf:'Tap a device to lift it off the shelf.'};
 const modelled=[]; let modelsOn=true, bench=null, outline=null;
 const bModel=document.getElementById('bModel');
 for(const o of devices){
-  const d=o.userData.info; const f=FAULTS[o.name];
-  if(f){ d.faultKind=f.kind; d.faultArg=f.arg; d.fault=f.text; }
-  d.freePorts=FREE_PORTS[o.name]||[];
+  const d=o.userData.info;
   const emit=(e,arg)=>taskEvent(o,e,arg);
   const model=build(d,{emit}); if(!model) continue;
   const n=d.front_normal[2], holder=new THREE.Group(), inner=new THREE.Group();
@@ -185,6 +180,13 @@ for(const o of devices){
   const baseRot=n<0?Math.PI:0; holder.rotation.y=baseRot;
   inner.add(model.group); holder.add(inner); o.add(holder);
   o.userData.model={holder:inner,pivot:holder,baseRot,spin:0,spinT:0,model,detail:null,emit,kind:model.kind}; modelled.push(o);
+}
+// rebuild a device's model after its faults change (scenario start / reset)
+function rebuild(o){
+  const M=o.userData.model; if(!M) return;
+  if(bench===o) fromBench();
+  M.holder.remove(M.model.group); if(M.detail){ M.holder.remove(M.detail.group); M.detail=null; }
+  M.model=build(o.userData.info,{emit:M.emit}); M.holder.add(M.model.group);
 }
 const active=o=>{const M=o?.userData.model; return M?(M.detail&&bench===o?M.detail:M.model):null;};
 function applyModels(){ for(const o of modelled){ o.material.forEach(m=>m.visible=!modelsOn); o.userData.model.holder.visible=modelsOn; } }
@@ -198,12 +200,8 @@ function setOutline(o){
 }
 const toastEl=document.getElementById('toast'); let toastT=0;
 function toast(m){ toastEl.textContent=m; toastEl.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>toastEl.style.display='none',2800); }
-function taskEvent(o,e,arg){
-  for(const t of TASKS){ const s=t.steps[t.idx];
-    if(s&&s.dev===o.name&&s.ev===e&&(s.arg==null||s.arg===arg)){ t.idx++; if(t.idx===t.steps.length) setTimeout(()=>toast(`Task complete – ${t.title.toLowerCase()}`),900); } }
-  updHands(); renderTasks();
-}
-const taskHtml=t=>`<div style="margin-top:10px"><b>Task:</b> ${t.title.toLowerCase()}</div><ol>`+t.steps.map((s,i)=>`<li class="${i<t.idx?'done':''}">${s.label}</li>`).join('')+'</ol>';
+let scen=null;
+function taskEvent(o,e,arg){ scen?.onEvent(o,e,arg); updHands(); }
 function updHands(){
   const el=document.getElementById('hands'), M=sel?.userData.model;
   if(!M||!modelsOn||viewMode==='scan'){ el.style.display='none'; return; }
@@ -211,9 +209,8 @@ function updHands(){
   document.getElementById('bBench').textContent= bench===sel?'Return to rack':'Work on bench';
   document.getElementById('bTurn').style.display= bench===sel?'':'none';
   document.getElementById('bTurn').textContent= M.spinT?'Turn to front':'Turn around';
-  const mine=TASKS.filter(t=>t.steps.some(s=>s.dev===sel.name));
-  const hint=(bench===sel||M.kind==='switch'||M.kind==='patch')?HINTS[M.kind]:'Put it on the bench to open it up and work on its parts.';
-  document.getElementById('task').innerHTML=mine.map(taskHtml).join('')+`<div class="note" style="margin-top:10px">${hint}</div>`;
+  const hint=(bench===sel||M.kind==='switch'||M.kind==='patch')?HINTS[M.kind]:(M.kind==='server'?'The power button is on the right of the front panel. Put it on the bench to open it up and work on its parts.':'Put it on the bench to open it up and work on its parts.');
+  document.getElementById('task').innerHTML=`<div class="note" style="margin-top:10px">${hint}</div>`;
 }
 // bench: slide the device out and lift it to working height on a trolley
 const BENCH_OUT=0.95, BENCH_Y=0.92, BENCH_TOP=BENCH_Y+0.002;
@@ -229,13 +226,13 @@ function toBench(o){
   const k=0.85+d.size[1]*1.4;
   goView(c.clone().addScaledVector(n,k).add(new THREE.Vector3(0.15,0.75+d.size[1]*0.6,0)).toArray(), c.clone().add(new THREE.Vector3(0,-0.02,0)).addScaledVector(n,-0.2).toArray());
   document.getElementById('bSlide').textContent='Push in';
-  updHands();
+  updHands(); taskEvent(o,'to_bench');
 }
 function fromBench(){
   const o=bench; if(!o) return; const M=o.userData.model;
   if(M.detail){ M.detail.reset(); M.detail.group.visible=false; M.model.group.visible=true; }
   M.spinT=0; o.userData.target=0; o.userData.liftTarget=0; bench=null; trolley.visible=false;
-  document.getElementById('bSlide').textContent='Slide out'; updHands();
+  document.getElementById('bSlide').textContent='Slide out'; updHands(); taskEvent(o,'return_rack');
 }
 document.getElementById('bTurn').onclick=()=>{ if(!bench) return; const M=bench.userData.model; M.spinT=M.spinT?0:1; updHands(); };
 document.getElementById('bBench').onclick=()=>{ if(!sel) return; if(bench===sel) fromBench(); else toBench(sel); };
@@ -247,14 +244,6 @@ const trolley=new THREE.Group(); trolley.visible=false; scene.add(trolley);
   const pad=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.002,0.92),mat); pad.position.y=BENCH_Y+0.001; trolley.add(pad);
   const shelf=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.02,0.9),m); shelf.position.y=0.22; trolley.add(shelf);
   for(const x of[-0.75,0.75])for(const z of[-0.46,0.46]){const l=new THREE.Mesh(new THREE.BoxGeometry(0.035,BENCH_Y-0.03,0.035),m);l.position.set(x,(BENCH_Y-0.03)/2,z);trolley.add(l);} }
-// tasks panel
-function renderTasks(){
-  const el=document.getElementById('taskItems'); if(!el) return;
-  el.innerHTML=TASKS.map((t,i)=>{const s=t.steps[t.idx]; return `<div class="tk"><div class="tt">${t.title}</div><div class="ts">${s?`Step ${t.idx+1} of ${t.steps.length}: ${s.label}`:'Complete ✓'}</div>${s?`<button data-t="${i}">Go to it</button>`:''}</div>`;}).join('');
-  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const t=TASKS[+b.dataset.t], s=t.steps[t.idx]; const o=devices.find(x=>x.name===s.dev);
-    if(!o.visible&&iso) document.getElementById('bIso').click(); document.getElementById('tasks').style.display='none';
-    select(o); const k=o.userData.model.kind; if(k==='switch'||k==='patch'){ select(o,true); } else toBench(o); });
-}
 // ---- 3D scan view: the Gaussian splat rendered by PlayCanvas (the SuperSplat engine) ----
 // PlayCanvas draws the scan on its own canvas underneath; this three.js canvas stays on top, transparent,
 // so tapping devices and the selection outline still work. The PlayCanvas camera copies the three.js camera.
@@ -357,7 +346,8 @@ function select(o,focus=false){
   setGlow(o,0x0e2c66); setOutline(o);
   const d=o.userData.info;
   document.getElementById('iRack').textContent=`Rack ${d.rack} · Row ${d.rack[0]}`;
-  document.getElementById('iType').textContent=d.type; document.getElementById('iFault').textContent=d.fault||'';
+  document.getElementById('iType').textContent=d.type; document.getElementById('iFault').textContent='';
+  document.getElementById('iHost').textContent=d.hostname?`${d.hostname}${d.serviceTag&&/server/i.test(d.type)?' · tag '+d.serviceTag:''}`:'–';
   document.getElementById('iU').textContent=d.u_bottom? (d.height_u>1?`U${d.u_bottom}–U${d.u_top} (${d.height_u}U)`:`U${d.u_bottom} (1U)`):'Not rack-mounted';
   document.getElementById('iSize').textContent=`${(d.size[0]*1000)|0} × ${(d.size[1]*1000)|0} × ${(d.size[2]*1000)|0} mm`;
   document.getElementById('iId').textContent=d.id;
@@ -391,7 +381,7 @@ function setPtr(ev){const r=canvas.getBoundingClientRect();ptr.set((ev.clientX-r
 let lastHit=null;
 function pickPart(ev){ if(!modelsOn||viewMode==='scan') return null; const tgt=bench||sel; const m=active(tgt); if(!m) return null;
   setPtr(ev); ray.setFromCamera(ptr,camera);
-  for(const h of ray.intersectObject(m.group,true)){ if(!visChain(h.object)) continue; lastHit=h; const p=partOf(h.object)||null; if(p&&!bench&&p.userData.part.kind!=='ports') return null; return p; } return null; }
+  for(const h of ray.intersectObject(m.group,true)){ if(!visChain(h.object)) continue; lastHit=h; const p=partOf(h.object)||null; if(p&&!bench&&!['ports','power'].includes(p.userData.part.kind)) return null; return p; } return null; }
 function pick(ev){setPtr(ev);
   ray.setFromCamera(ptr,camera); const h=ray.intersectObjects(devices.filter(o=>o.visible),false); return h[0]?.object||null;}
 canvas.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
@@ -404,26 +394,24 @@ canvas.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return;
   const o=pick(e);
   if(hov&&hov!==sel) setGlow(hov,0); hov=o;
   if(o){ if(o!==sel) setGlow(o,0x07182e); tip.style.display='block'; tip.style.left=e.clientX+12+'px'; tip.style.top=e.clientY+12+'px';
-    const d=o.userData.info; tip.textContent=`${d.rack} · ${d.u_bottom?'U'+d.u_bottom:''} ${d.type}`; canvas.style.cursor='pointer';}
+    const d=o.userData.info; tip.textContent=d.hostname?`${d.hostname} · ${d.type}`:`${d.rack} · ${d.u_bottom?'U'+d.u_bottom:''} ${d.type}`; canvas.style.cursor='pointer';}
   else{tip.style.display='none';canvas.style.cursor='';}});
 
 // device list
 const items=document.getElementById('items');
 function renderList(q=''){
   q=q.toLowerCase(); items.innerHTML=''; let cur='';
-  meta.devices.filter(d=>(d.rack+' '+d.type+' u'+d.u_bottom).toLowerCase().includes(q))
+  meta.devices.filter(d=>(d.rack+' '+d.type+' u'+d.u_bottom+' '+(byId[d.id].hostname||'')+' '+(byId[d.id].serviceTag||'')).toLowerCase().includes(q))
    .sort((a,b)=>a.rack.localeCompare(b.rack)||(b.u_bottom??0)-(a.u_bottom??0))
    .forEach(d=>{ if(d.rack!==cur){cur=d.rack; const h=document.createElement('div');h.className='rk';h.textContent='Rack '+cur;items.append(h);}
      const it=document.createElement('div'); it.className='it'; it.dataset.id=d.id;
-     it.innerHTML=`<span></span><span>${d.u_bottom?'U'+d.u_bottom+(d.height_u>1?'–'+d.u_top:''):'floor'}</span>`; it.firstChild.textContent=d.type+(d.fault?' ⚠':'');
+     it.innerHTML=`<span></span><span>${d.u_bottom?'U'+d.u_bottom+(d.height_u>1?'–'+d.u_top:''):'floor'}</span>`; it.firstChild.textContent=(d.hostname?d.hostname+' · ':'')+d.type;
      it.onclick=()=>{const o=devices.find(x=>x.name===d.id); if(!o.visible&&iso){document.getElementById('bIso').click();} select(o,true); if(innerWidth<700) list.style.display='none';};
      items.append(it);});
 }
 const list=document.getElementById('list');
 document.getElementById('bList').onclick=()=>{list.style.display=list.style.display==='flex'?'none':'flex';};
-const tasksEl=document.getElementById('tasks');
-document.getElementById('bTasks').onclick=()=>{list.style.display='none';tasksEl.style.display=tasksEl.style.display==='block'?'none':'block';renderTasks();};
-renderTasks();
+document.getElementById('bTasks').onclick=()=>{ list.style.display='none'; scen.toggle(); };
 document.getElementById('q').oninput=e=>renderList(e.target.value);
 renderList();
 
@@ -441,10 +429,11 @@ renderer.setAnimationLoop(()=>{
     if(Math.abs(M.spin-M.spinT)>1e-4){ M.spin+=(M.spinT-M.spin)*Math.min(1,dt*5); if(Math.abs(M.spin-M.spinT)<0.002) M.spin=M.spinT; M.pivot.rotation.y=M.baseRot+M.spin*Math.PI; } }
   controls.update(); syncScanCamera(); renderer.render(scene,camera);
 });
+scen=initScenarios({modelled, rebuild, fromBench, select:(o,f)=>select(o,f), toast, view:v=>goView(...V[v]), listChanged:()=>renderList(document.getElementById('q').value)});
 window.__ready=true;
 window.__api={bench:id=>{select(devices.find(x=>x.name===id));toBench(sel);},
  part:(name,inst)=>{const m=active(bench||sel);const p=m.parts.find(q=>q.name===name);const r=m.click(p,inst!=null?{instanceId:inst}:null);toast(r);return r;},
- tasks:()=>TASKS.map(t=>t.idx+'/'+t.steps.length),
+ scen:()=>scen, info:id=>{const d=devices.find(x=>x.name===id).userData.info; return {faults:d.faults,freePorts:d.freePorts,hostname:d.hostname,type:d.type,power:d.power};}, rebuild:id=>rebuild(devices.find(x=>x.name===id)),
  turn:()=>document.getElementById('bTurn').click(),
  mode:m=>setMode(m), overlay:()=>{root.visible=true;},
  cam:(p,t)=>goView(p,t),

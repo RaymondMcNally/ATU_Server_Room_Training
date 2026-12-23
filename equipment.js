@@ -108,6 +108,24 @@ function lcdTex(lines, warn) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+// Hostname stickers, as a label printer would make them (horizontal, or vertical for rack ears)
+const stickerCache = {};
+function stickerMat(text, vertical = false) {
+  const k = text + (vertical ? '|v' : '');
+  if (stickerCache[k]) return stickerCache[k];
+  const c = document.createElement('canvas'); c.width = vertical ? 64 : 320; c.height = vertical ? 320 : 64;
+  const g = c.getContext('2d'); g.fillStyle = '#f6f6f2'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#111'; g.font = '700 38px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (vertical) { g.translate(32, 160); g.rotate(-Math.PI / 2); g.fillText(text, 0, 2); } else g.fillText(text, 160, 34);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return (stickerCache[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }));
+}
+function earSticker(group, info, H) {
+  if (!info.hostname) return;
+  group.add(box(0.019, Math.min(0.095, H - 0.006), 0.0006, stickerMat(info.hostname, true), -EAR + 0.012, H / 2, 0.0045));
+}
+const PWR_OFF = 0x0a0a0a;
+
 // ---------------------------------------------------------------- materials & helpers
 let MAT = null;
 function mats() {
@@ -192,7 +210,7 @@ function base(info) {
         if (Math.abs(P.k - P.target) < 0.002) P.k = P.target;
         pose(p);
       } else if (P.pulseBack && P.target === 1) { P.target = 0; P.pulseBack = false; }
-      if (P.rotor && !P.target) P.rotor.rotation.z += dt * 40;
+      if (P.rotor && !P.target && !P.stopped && info.power !== false) P.rotor.rotation.z += dt * 40;
     }
   }
   function reset() { for (const p of parts) { const P = p.userData.part; P.k = P.target = 0; pose(p); } }
@@ -259,23 +277,49 @@ function commonClick(P, st, emit) {
   }
   if (P.kind === 'fan') { P.target = P.target ? 0 : 1; st.fansOut = (st.fansOut || 0) + (P.target ? 1 : -1); emit('fan'); return P.target ? `${P.name} lifted out` : `${P.name} refitted`; }
   if (P.kind === 'riser') { P.target = P.target ? 0 : 1; st.risersOut = (st.risersOut || 0) + (P.target ? 1 : -1); emit('riser'); return P.target ? `${P.name} lifted out with its card` : `${P.name} refitted`; }
-  if (P.kind === 'dimm') { P.target = 1; P.pulseBack = true; emit('dimm'); return `${P.name}: clips opened, module reseated`; }
+  if (P.kind === 'dimm') { P.target = 1; P.pulseBack = true; emit('dimm', P.name); return `${P.name}: clips opened, module reseated`; }
   if (P.kind === 'module') { P.target = P.target ? 0 : 1; emit('module'); return P.target ? `${P.name} pulled out` : `${P.name} reinserted`; }
   if (P.kind === 'infotag') { P.target = P.target ? 0 : 1; emit('infotag'); return P.target ? 'Information tag pulled out (service tag and iDRAC details)' : 'Information tag pushed back'; }
   return null;
 }
 
 // ---------------------------------------------------------------- servers
-function serverLight(info, style) {
-  const M = mats(), b = base(info), { H, D, group } = b;
+const serverFault = (F) => !!F && (F.drive != null || F.psu != null || F.fan != null || F.dimm != null);
+function serverLight(info, style, emit) {
+  const M = mats(), b = base(info), { H, D, group, add } = b;
+  const F = info.faults || {}, fault = serverFault(F);
   group.add(box(W, H, D, M.chassis, 0, H / 2, -D / 2));
   b.ears();
   const bm = new THREE.MeshStandardMaterial({ map: bezelTex(style, 0.41 / (H - 0.006)), metalness: 0.3, roughness: 0.5 });
   group.add(box(0.41, H - 0.006, 0.012, bm, 0, H / 2, 0.012));
-  group.add(box(0.004, 0.004, 0.002, ledMat(0x3d9bff), -EAR + 0.012, H - 0.01, 0.005));
-  group.add(box(0.006, 0.006, 0.003, ledMat(0x37d66b), EAR - 0.012, H - 0.01, 0.005));
-  if (info.faultKind === 'drive') group.add(box(0.012, 0.003, 0.002, ledMat(0xffa020), EAR - 0.012, 0.012, 0.006));
-  return { ...b, click: () => null, tick() {}, benchDetail: true };
+  if (info.hostname) group.add(box(0.085, 0.017, 0.0006, stickerMat(info.hostname), -0.15, H / 2, 0.0185));
+  const idLed = box(0.004, 0.004, 0.002, ledMat(0x3d9bff), -EAR + 0.012, H - 0.01, 0.005); group.add(idLed);
+  const sys = box(0.012, 0.003, 0.002, ledMat(0x3d9bff), -EAR + 0.012, 0.008, 0.006); group.add(sys);
+  const pw = part('Power button', null, { kind: 'power' });
+  pw.position.set(EAR - 0.012, H - 0.011, 0.005);
+  pw.add(cyl(0.0055, 0.004, M.face, 0, 0, 0));
+  const ring = cyl(0.0042, 0.005, ledMat(0x37d66b), 0, 0, 0.001); pw.add(ring);
+  add(pw);
+  // rear: power-supply status LEDs (seen from the hot aisle)
+  const psuLeds = [-0.168, 0.168].map((x, i) => { const l = box(0.006, 0.006, 0.002, ledMat(F.psu === i ? 0xffa020 : 0x37d66b), x, 0.012, -D - 0.002); group.add(l); return l; });
+  void psuLeds;
+  function applyPower() {
+    const on = info.power !== false;
+    ring.material = ledMat(on ? 0x37d66b : PWR_OFF);
+    sys.material = ledMat(on ? (fault ? 0xffa020 : 0x3d9bff) : PWR_OFF);
+    idLed.material = ledMat(on ? 0x3d9bff : PWR_OFF);
+  }
+  applyPower();
+  function click(p) {
+    const P = p.userData.part;
+    if (P.kind === 'power') {
+      info.power = info.power === false; applyPower();
+      emit(info.power ? 'power_on' : 'power_off');
+      return info.power ? 'Power button pressed – server booting' : 'Power button pressed – operating system shut down, server off';
+    }
+    return null;
+  }
+  return { ...b, click, tick() {}, benchDetail: true };
 }
 // ---------- detail textures & materials for the bench server ----------
 const carrierTex = () => canvasTex('carrier', 256, 96, (g, w, h) => {
@@ -316,10 +360,11 @@ const cpuTex = () => canvasTex('cpu', 256, 192, (g, w, h) => {
   g.fillStyle = '#3a3f47'; g.font = '700 26px system-ui,sans-serif'; g.fillText('CPU', 24, 52);
   g.font = '16px ui-monospace,monospace'; g.fillText('20C 2.1GHz 150W', 24, 82); g.fillText('SRF9X  L123A456', 24, 106);
 });
-const tagTex = () => canvasTex('tag', 256, 256, (g, w, h) => {
+const tagTex = (info = {}) => canvasTex('tag' + (info.serviceTag || ''), 256, 256, (g, w, h) => {
   g.fillStyle = '#f3f4f6'; g.fillRect(0, 0, w, h); g.fillStyle = '#222';
   g.font = '700 20px system-ui,sans-serif'; g.fillText('Service Tag', 16, 34);
-  g.font = '22px ui-monospace,monospace'; g.fillText('ATU7X2K', 16, 64);
+  g.font = '22px ui-monospace,monospace'; g.fillText(info.serviceTag || 'ATU7X2K', 16, 64);
+  g.font = '600 16px ui-monospace,monospace'; g.fillText(info.hostname || '', 130, 34);
   g.font = '14px system-ui,sans-serif'; g.fillText('iDRAC: 10.20.4.17', 16, 98); g.fillText('MAC 4C:D9:8F:12:3A:7B', 16, 120);
   for (let y = 140; y < 236; y += 6) for (let x = 16; x < 112; x += 6) if ((x * 7 + y * 13) % 5 < 2) g.fillRect(x, y, 6, 6);
 });
@@ -374,8 +419,10 @@ function tube(points, r, mat) {
 function serverDetailed(info, style, emit) {
   const M = mats(), X = xmats(), b = base(info), { H, D, group, add } = b;
   const twoU = info.height_u >= 2;
-  const failedBay = info.faultKind === 'drive' ? info.faultArg : -1;
-  const st = { bezel: true, lid: false, shroudOff: false, heatsinksOut: 0, fansOut: 0, risersOut: 0 };
+  const F = info.faults || {}, fault = serverFault(F);
+  const failedBay = F.drive != null ? F.drive : -1;
+  const st = { bezel: true, lid: false, shroudOff: false, heatsinksOut: 0, fansOut: 0, risersOut: 0, drivesOut: 0 };
+  const powerLeds = [];
   const psuH = twoU ? 0.04 : 0.036;
 
   // chassis: floor, sides (with blue rail touch points), rear wall with PSU openings
@@ -390,12 +437,19 @@ function serverDetailed(info, style, emit) {
   // ---- front control panels
   b.ears();
   const lx = -EAR + 0.012, rx = EAR - 0.012;
-  [0x37d66b, 0x37d66b, 0x37d66b, failedBay >= 0 ? 0xffa020 : 0x37d66b].forEach((c, i) =>
-    group.add(box(0.005, 0.0035, 0.002, ledMat(c), lx, H - 0.01 - i * 0.0065, 0.005)));
+  // status icons: drive, temperature, power, memory
+  [failedBay >= 0, F.fan != null, F.psu != null, F.dimm != null].forEach((bad, i) => {
+    const l = box(0.005, 0.0035, 0.002, ledMat(bad ? 0xffa020 : 0x37d66b), lx, H - 0.01 - i * 0.0065, 0.005); group.add(l);
+    powerLeds.push([l, bad ? 0xffa020 : 0x37d66b]);
+  });
+  earSticker; // (hostname sticker is on the bezel)
   group.add(cyl(0.0035, 0.003, X.plastic, lx, 0.012, 0.005));
-  const sysLed = box(0.012, 0.003, 0.002, ledMat(failedBay >= 0 ? 0xffa020 : 0x3d9bff), lx, 0.006, 0.005); group.add(sysLed);
-  group.add(cyl(0.0055, 0.004, X.plastic, rx, H - 0.012, 0.005));
-  group.add(cyl(0.0042, 0.005, ledMat(0x37d66b), rx, H - 0.012, 0.006));
+  const sysLed = box(0.012, 0.003, 0.002, ledMat(fault ? 0xffa020 : 0x3d9bff), lx, 0.006, 0.005); group.add(sysLed);
+  const pwr = part('Power button', null, { kind: 'power' });
+  pwr.position.set(rx, H - 0.012, 0.005);
+  pwr.add(cyl(0.0055, 0.004, X.plastic, 0, 0, 0));
+  const pwrRing = cyl(0.0042, 0.005, ledMat(0x37d66b), 0, 0, 0.001); pwr.add(pwrRing);
+  add(pwr);
   group.add(box(0.013, 0.006, 0.004, X.port, rx, H * 0.45, 0.004));
   if (twoU) group.add(box(0.016, 0.008, 0.004, X.vga, rx, 0.016, 0.004));
   group.add(box(0.008, 0.004, 0.004, X.port, rx, twoU ? 0.03 : 0.008, 0.004));
@@ -403,7 +457,7 @@ function serverDetailed(info, style, emit) {
   const tag = part('Information tag', [0, 0, 0.075], { kind: 'infotag' });
   tag.position.set(-0.2062 + 0.012, 0.0022, -0.04);
   tag.add(box(0.024, 0.0012, 0.08, X.clip, 0, 0, 0));
-  tag.add(box(0.024, 0.0004, 0.06, X.tag, 0, 0.0009, -0.005));
+  tag.add(box(0.024, 0.0004, 0.06, new THREE.MeshStandardMaterial({ map: tagTex(info), roughness: 0.8 }), 0, 0.0009, -0.005));
   tag.add(box(0.024, 0.004, 0.002, X.blueT, 0, 0.0015, 0.04));
   add(tag);
 
@@ -419,7 +473,7 @@ function serverDetailed(info, style, emit) {
     hinge.add(box(cw - 0.034, Math.max(0.006, rh * 0.3), 0.005, X.plastic, (cw - 0.034) / 2 + 0.002, 0, 0.001));
     p.add(hinge);
     p.add(box(0.012, Math.max(0.005, rh * 0.3), 0.004, X.orangeT, cw / 2 - 0.013, -rh * 0.22, 0.003));
-    p.add(box(0.0025, 0.0025, 0.002, ledMat(0x37d66b), cw / 2 - 0.006, rh / 2 - 0.004, 0.001));
+    { const al = box(0.0025, 0.0025, 0.002, ledMat(0x37d66b), cw / 2 - 0.006, rh / 2 - 0.004, 0.001); p.add(al); powerLeds.push([al, 0x37d66b]); }
     const led = box(0.0025, 0.0025, 0.002, ledMat(failed ? 0xffa020 : 0x37d66b), cw / 2 - 0.0105, rh / 2 - 0.004, 0.001);
     p.add(led); p.userData.part.led = led;
     for (const s of [-1, 1]) p.add(box(0.003, rh - 0.006, 0.148, X.silver, s * (cw / 2 - 0.004), 0, -0.077));
@@ -511,6 +565,10 @@ function serverDetailed(info, style, emit) {
     rotor.position.z = 0.016; p.add(rotor); p.userData.part.rotor = rotor;
     p.add(box(0.018, 0.005, 0.012, X.orangeT, 0, fh / 2 + 0.0025, 0));
     p.add(box(0.014, 0.004, 0.006, X.conn, 0, -fh / 2 + 0.002, -0.022));
+    const failed = F.fan === i;
+    const fled = box(0.004, 0.003, 0.002, ledMat(failed ? 0xffa020 : 0x37d66b), fw / 2 - 0.006, fh / 2 - 0.004, 0.0205); p.add(fled);
+    Object.assign(p.userData.part, { failed, replaced: false, led: fled, stopped: failed, idx: i });
+    if (failed) rotor.rotation.z = 0.3;
     add(p);
   }
 
@@ -565,8 +623,9 @@ function serverDetailed(info, style, emit) {
   });
 
   // ---- hot-swap power supplies
+  const psus = [];
   [-0.168, 0.168].forEach((px, i) => {
-    const p = part('PSU ' + (i + 1), [0, 0, -0.24], { kind: 'psu' });
+    const p = part('PSU ' + (i + 1), [0, 0, -0.24], { kind: 'psu', idx: i, failed: F.psu === i, replaced: false });
     p.position.set(px, psuH / 2 + 0.003, -D + 0.12);
     p.add(box(0.086, psuH, 0.25, X.chassis, 0, 0, 0));
     p.add(box(0.086, psuH, 0.002, X.vent, 0, 0, -0.1255));
@@ -576,7 +635,8 @@ function serverDetailed(info, style, emit) {
     p.add(box(0.026, 0.006, 0.006, X.chassis, 0.026, psuH * 0.4, -0.145));
     p.add(box(0.008, 0.012, 0.01, X.orangeT, 0.026, -psuH * 0.25, -0.131));
     p.add(box(0.018, 0.012, 0.006, X.port, -0.028, psuH * 0.15, -0.128));
-    p.add(box(0.004, 0.004, 0.002, ledMat(0x37d66b), -0.028, -psuH / 2 + 0.006, -0.128));
+    const pl = box(0.004, 0.004, 0.002, ledMat(F.psu === i ? 0xffa020 : 0x37d66b), -0.028, -psuH / 2 + 0.006, -0.128); p.add(pl);
+    p.userData.part.led = pl; psus.push(p);
     add(p);
   });
 
@@ -586,21 +646,72 @@ function serverDetailed(info, style, emit) {
   const bm = new THREE.MeshStandardMaterial({ map: bezelTex(style, 0.41 / (H - 0.006)), metalness: 0.3, roughness: 0.5 });
   bezel.add(box(0.41, H - 0.006, 0.012, bm, 0, 0, 0));
   bezel.add(box(0.012, 0.008, 0.006, X.silver, 0.19, 0, 0.008));
+  if (info.hostname) bezel.add(box(0.085, 0.017, 0.0006, stickerMat(info.hostname), -0.15, 0, 0.0065));
   add(bezel);
   lidPart(b);
 
+  const on = () => info.power !== false;
+  function applyPower() {
+    const o = on();
+    pwrRing.material = ledMat(o ? 0x37d66b : PWR_OFF);
+    sysLed.material = ledMat(o ? (fault && !st.fixed ? 0xffa020 : 0x3d9bff) : PWR_OFF);
+    for (const [l, c] of powerLeds) l.material = ledMat(o ? c : PWR_OFF);
+  }
+  applyPower();
+  const fixedNow = () => { st.fixed = true; sysLed.material = ledMat(on() ? 0x3d9bff : PWR_OFF); powerLeds.forEach(pl => { if (pl[1] === 0xffa020) { pl[1] = 0x37d66b; pl[0].material = ledMat(on() ? 0x37d66b : PWR_OFF); } }); };
   function click(p) {
     const P = p.userData.part;
+    if (P.kind === 'power') {
+      info.power = !on(); applyPower(); emit(on() ? 'power_on' : 'power_off');
+      return on() ? 'Power button pressed – server booting' : 'Power button pressed – operating system shut down, server off';
+    }
     if (P.kind === 'bezel') { P.target = P.target ? 0 : 1; st.bezel = !P.target; emit(P.target ? 'bezel_off' : 'bezel_on'); return P.target ? 'Bezel unlocked, removed and set on the bench' : 'Bezel refitted'; }
     if (P.kind === 'drive') {
       if (st.bezel) return 'Remove the bezel first';
-      if (!P.target) { P.target = 1; emit(P.failed && !P.replaced ? 'drive_out_faulty' : 'drive_out', P.bay); return `Release button pressed – drive ${P.bay} ejected` + (P.failed && !P.replaced ? ' (faulty drive)' : ''); }
+      const faultyIn = failedBay >= 0 && !b.parts.find(q => q.userData.part.bay === failedBay).userData.part.replaced;
+      if (!P.target) {
+        const isBad = P.failed && !P.replaced;
+        if (!isBad && on() && (faultyIn || st.drivesOut > 0)) emit('critical', `Drive ${P.bay} was healthy: pulling a second drive from a degraded RAID 5 array failed the virtual disk (data loss).`);
+        else if (!isBad && on()) emit('mistake', `Pulled healthy drive ${P.bay} – the array went degraded`);
+        P.target = 1; st.drivesOut++;
+        emit(isBad ? 'drive_out_faulty' : 'drive_out', P.bay);
+        return `Release button pressed – drive ${P.bay} ejected` + (isBad ? ' (faulty drive)' : '');
+      }
+      st.drivesOut--;
       if (P.failed && !P.replaced) {
-        P.replaced = true; P.led.material = ledMat(0x37d66b); P.target = 0; sysLed.material = ledMat(0x3d9bff);
+        P.replaced = true; P.led.material = ledMat(0x37d66b); P.target = 0; fixedNow();
         emit('drive_replaced', P.bay); return `Replacement drive in bay ${P.bay} – array rebuilding`;
       }
       P.target = 0; emit('drive_in', P.bay); return `Drive ${P.bay} reinserted`;
     }
+    if (P.kind === 'psu') {
+      const other = psus[1 - P.idx].userData.part, isBad = P.failed && !P.replaced;
+      if (!P.target) {
+        const otherDown = other.target || (other.failed && !other.replaced);
+        if (!isBad && otherDown && on()) emit('critical', `PSU ${P.idx + 1} was the only working supply – the server lost power (unplanned outage).`);
+        else if (!isBad && on()) emit('mistake', `Pulled the healthy PSU ${P.idx + 1} – redundancy lost`);
+        P.target = 1; emit(isBad ? 'psu_out_faulty' : 'psu_out', P.idx + 1);
+        return isBad ? `Failed PSU ${P.idx + 1} released and pulled out` : `PSU ${P.idx + 1} pulled out`;
+      }
+      if (isBad) { P.replaced = true; P.led.material = ledMat(0x37d66b); P.target = 0; fixedNow(); emit('psu_replaced', P.idx + 1); return `Replacement PSU ${P.idx + 1} inserted – LED green, redundancy restored`; }
+      P.target = 0; emit('psu_in', P.idx + 1); return `PSU ${P.idx + 1} refitted`;
+    }
+    if (P.kind === 'fan') {
+      if (!st.lid) return 'Remove the top cover first';
+      const isBad = P.failed && !P.replaced;
+      if (!P.target) {
+        if (!isBad) emit('mistake', `Removed healthy fan ${P.idx + 1}`);
+        P.target = 1; st.fansOut++; emit(isBad ? 'fan_out_faulty' : 'fan_out', P.idx + 1);
+        return isBad ? `Failed fan ${P.idx + 1} lifted out` : `Fan ${P.idx + 1} lifted out`;
+      }
+      st.fansOut--;
+      if (isBad) { P.replaced = true; P.stopped = false; P.led.material = ledMat(0x37d66b); P.target = 0; fixedNow(); emit('fan_replaced', P.idx + 1); return `Replacement fan ${P.idx + 1} fitted – spinning up`; }
+      P.target = 0; emit('fan_in', P.idx + 1); return `Fan ${P.idx + 1} refitted`;
+    }
+    if ((P.kind === 'dimm' || P.kind === 'heatsink' || P.kind === 'riser') && st.lid && (P.kind === 'riser' || st.shroudOff) && on()) {
+      emit('critical', `${P.name} handled with the server powered on – memory, CPUs and cards are not hot-swappable. Shut down first.`);
+    }
+    if (P.kind === 'dimm' && F.dimm === P.name && !on() && st.shroudOff) { const r = commonClick(P, st, emit); fixedNow(); return r + ' – error cleared'; }
     if (P.kind === 'infotag' && st.bezel) return 'Remove the bezel first';
     return commonClick(P, st, emit);
   }
@@ -616,6 +727,8 @@ function portPanel(info, cfg, emit) {
   group.add(box(W, H, D, cfg.patch ? M.face : M.chassis, 0, H / 2, -D / 2));
   b.ears();
   group.add(box(W - 0.002, H - 0.002, 0.003, M.face, 0, H / 2, 0.0015));
+  earSticker(group, info, H);
+  const loose = new Set((info.faults && info.faults.loose) || []);
   const pos = [];
   for (let i = 0; i < n; i++) {
     const col = cfg.patch ? i : Math.floor(i / 2), row = cfg.patch ? 0 : i % 2;
@@ -635,10 +748,10 @@ function portPanel(info, cfg, emit) {
   const plugged = new Array(n).fill(false);
   let seed = info.u_bottom * 31 + info.rack.charCodeAt(1) * 7;
   const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  pos.forEach((_, i) => { plugged[i] = cfg.initialPlugged && rnd() < 0.45 && !(info.freePorts || []).includes(i + 1); plugs.setColorAt(i, new THREE.Color(palette[Math.floor(rnd() * palette.length)])); });
+  pos.forEach((_, i) => { plugged[i] = loose.has(i + 1) || (cfg.initialPlugged && rnd() < 0.45 && !(info.freePorts || []).includes(i + 1)); plugs.setColorAt(i, new THREE.Color(palette[Math.floor(rnd() * palette.length)])); });
   function setPlug(i) {
     const [x, y] = pos[i];
-    m4.makeTranslation(x, y, 0.002); if (!plugged[i]) m4.scale(new THREE.Vector3(0, 0, 0));
+    m4.makeTranslation(x, y, 0.002 + (loose.has(i + 1) ? 0.007 : 0)); if (!plugged[i]) m4.scale(new THREE.Vector3(0, 0, 0));
     plugs.setMatrixAt(i, m4); plugs.instanceMatrix.needsUpdate = true;
   }
   pos.forEach((_, i) => setPlug(i));
@@ -666,7 +779,7 @@ function portPanel(info, cfg, emit) {
   function tick(dt) {
     if (!leds) return;
     t += dt; if (t < 0.12) return; t = 0;
-    for (let i = 0; i < n; i++) leds.setColorAt(i, plugged[i] ? (Math.random() < 0.25 ? act : on) : off);
+    for (let i = 0; i < n; i++) leds.setColorAt(i, plugged[i] && !loose.has(i + 1) ? (Math.random() < 0.25 ? act : on) : off);
     leds.instanceColor.needsUpdate = true;
   }
   tick(1);
@@ -674,7 +787,9 @@ function portPanel(info, cfg, emit) {
   function click(p, hit) {
     const P = p.userData.part;
     if (P.kind === 'ports' && hit && hit.instanceId != null) {
-      const i = hit.instanceId; plugged[i] = !plugged[i]; setPlug(i);
+      const i = hit.instanceId;
+      if (loose.has(i + 1)) { loose.delete(i + 1); setPlug(i); emit('reseat', i + 1); return `Port ${i + 1}: loose cable pushed home until it clicked – link up`; }
+      plugged[i] = !plugged[i]; setPlug(i);
       emit(plugged[i] ? 'plug' : 'unplug', i + 1);
       return `Port ${i + 1} ${plugged[i] ? 'patched' : 'unplugged'}`;
     }
@@ -686,7 +801,7 @@ function portPanel(info, cfg, emit) {
 // ---------------------------------------------------------------- UPS and battery pack
 function ups(info, emit, isPack) {
   const M = mats(), b = base(info), { H, D, group, add } = b;
-  const faulty = info.faultKind === 'battery';
+  const faulty = !!(info.faults && info.faults.battery);
   tub(b); b.ears();
   group.add(box(W, 0.0015, D, M.chassis, 0, H - 0.00075, -D / 2));
   // battery cartridges behind the bezel
@@ -710,6 +825,7 @@ function ups(info, emit, isPack) {
   if (!isPack) {
     const lm = new THREE.MeshStandardMaterial({ map: lcdTex(faulty ? ['REPLACE', 'BATTERY'] : ['ONLINE', 'LOAD 34%'], faulty), emissive: 0xffffff, emissiveIntensity: 0.25 });
     lcd = box(0.07, 0.026, 0.002, lm, 0.12, 0.004, 0.008); bezel.add(lcd);
+    if (info.hostname) bezel.add(box(0.07, 0.014, 0.0006, stickerMat(info.hostname), -0.12, -0.008, 0.0075));
     bezel.add(cyl(0.004, 0.004, M.silver, 0.17, 0.008, 0.008));
     bezel.add(cyl(0.004, 0.004, M.silver, 0.17, -0.006, 0.008));
     bezel.add(box(0.05, 0.008, 0.002, new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.5 }), -0.15, 0.01, 0.008));
@@ -831,7 +947,7 @@ export function build(info, { detail = false, emit = () => {} } = {}) {
   if (!c) return null;
   let m;
   switch (c.kind) {
-    case 'server': m = detail ? serverDetailed(info, c.style, emit) : serverLight(info, c.style); break;
+    case 'server': m = detail ? serverDetailed(info, c.style, emit) : serverLight(info, c.style, emit); break;
     case 'switch': m = portPanel(info, { ports: c.ports, patch: false, initialPlugged: true }, emit); break;
     case 'patch': m = portPanel(info, { ports: 24, patch: true, initialPlugged: true }, emit); break;
     case 'ups': m = ups(info, emit, false); break;

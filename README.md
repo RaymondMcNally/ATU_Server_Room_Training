@@ -21,8 +21,20 @@ rebuilt from an XGRIDS PortalCam 3D Gaussian Splat scan.
   with heat pipes and captive screws, memory slots with ejector clips, power regulation, chipset, CMOS
   battery, PCIe risers with cards, RAID controller, network daughter card, power supplies and rear I/O.
   Switch and patch-panel ports can be patched in the rack.
-- Training tasks (Tasks button): replace a failed drive (A2 U17), replace a UPS battery (B4 U3),
-  and patch a new connection (patch panel A1 U34 → switch A4 U35, port 12).
+- **Fault-finding scenarios** (Scenarios button, `scenarios.js`). Each run injects a fault into a randomly
+  chosen device and hands the student a realistic ticket that names a hostname or symptom, never a rack
+  position. They find the device from hostname labels, the Devices list (asset register) and fault lights,
+  then carry out the physical fix in the right order:
+  - Degraded RAID array – hot-swap the failed disk
+  - Power supply failure – find the amber PSU from the hot aisle and hot-swap it
+  - Overheating server – replace the stopped fan
+  - Memory errors – shut down, open up, reseat the named DIMM, reassemble, power on
+  - UPS battery alarm – find the alarming UPS and swap the cartridge
+  - New network connection – patch a desk outlet to the named switch port
+  - Server lost its network – find and reseat the loose cable
+  Critical errors end the run (second disk from a degraded array, pulling the only working PSU, touching
+  memory/CPUs/cards while powered, powering off the wrong server). Smaller slips are recorded as mistakes.
+  Three levels of hints; a debrief gives time, hints, mistakes and learning points.
 - Toggle between the 3D models and the original scan, and show the scanned rear cabling.
 
 Device types and U positions were read from the scan and should be checked against the
