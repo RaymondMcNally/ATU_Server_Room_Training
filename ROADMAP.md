@@ -20,4 +20,5 @@
 - [ ] Exact device models once the computing lecturers confirm makes and models
 - [ ] More scenarios (switch PSU, blade swap, cable tracing, labelling audit)
 - [ ] Scenario results log for lecturers (export per student)
+- [ ] Canvas: ask ATU's Canvas team to allow embedding from the site's domain; later, an LTI 1.3 tool to send scenario results to the gradebook
 - [ ] Second server room (L3 scan trial)

@@ -482,6 +482,9 @@
     <div class="share-qr" id="share-qr">Making QR code&hellip;</div>
     <div class="share-acts"><button type="button" class="v-btn" id="share-dl">Download QR code</button><button type="button" class="v-btn" id="share-native" hidden>Share&hellip;</button></div>
     <p class="share-note">The QR code opens this room directly. Print it for lab sheets, or for the door of the real room.</p>
+    <h4 style="margin-top:16px">Embed in Canvas</h4>
+    <div class="share-row"><input type="text" id="share-embed" readonly aria-label="Embed code for a Canvas page"><button type="button" class="v-btn" id="share-embed-copy">Copy</button></div>
+    <p class="share-note">Paste into a Canvas page with the HTML editor (&lt;/&gt;). For VR or AR on a headset, students use the room's Full screen link instead.</p>
   </div>
   <div class="viewer-body">
     <div class="viewer-stage" id="v-stage"></div>
@@ -857,12 +860,13 @@ function closeShare(){ sharePop.classList.remove('on'); shareBtn.setAttribute('a
 shareBtn.onclick = async () => {
   if (sharePop.classList.contains('on')) return closeShare();
   const p = vProject; if (!p) return;
-  $('share-url').value = workURL(p); sharePop.classList.add('on'); shareBtn.setAttribute('aria-expanded', 'true');
+  $('share-url').value = workURL(p); $('share-embed').value = `<iframe src="${new URL(resolveViewer(p.viewer), location.href).href}" width="100%" height="640" style="border:0" allow="fullscreen; xr-spatial-tracking" allowfullscreen title="${esc(p.title)} (interactive server room)"></iframe>`; sharePop.classList.add('on'); shareBtn.setAttribute('aria-expanded', 'true');
   $('share-native').hidden = !navigator.share;
   const box = $('share-qr'); box.textContent = 'Making QR code…';
   try { const c = await qrCanvas(p, 6); const img = new Image(); img.alt = 'QR code for this work'; img.src = c.toDataURL('image/png'); box.innerHTML = ''; box.appendChild(img); }
   catch(e){ box.textContent = 'The QR code could not be made. The link above still works.'; }
 };
+$('share-embed-copy').onclick = async () => { const i = $('share-embed'); try { await navigator.clipboard.writeText(i.value); } catch(e){ i.select(); document.execCommand('copy'); } $('share-embed-copy').textContent = 'Copied'; setTimeout(() => $('share-embed-copy').textContent = 'Copy', 1500); };
 $('share-copy').onclick = async () => { const i = $('share-url'); try { await navigator.clipboard.writeText(i.value); } catch(e){ i.select(); document.execCommand('copy'); } $('share-copy').textContent = 'Copied'; setTimeout(() => $('share-copy').textContent = 'Copy', 1500); };
 $('share-dl').onclick = async () => { const p = vProject; if (!p) return; try { const c = await qrCanvas(p, 16); const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = `qr-${workId(p)}.png`; a.click(); } catch(e){} };
 $('share-native').onclick = () => { const p = vProject; if (p && navigator.share) navigator.share({ title:p.title, text:`${p.title}, ATU Server Rooms`, url:workURL(p) }).catch(() => {}); };

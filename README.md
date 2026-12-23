@@ -34,6 +34,20 @@ to add another room.
 The editor keeps its settings and token separate from the Design Archive's, so publishing here never
 touches the archive repo, even though both sites are on the same domain.
 
+## Using it in Canvas
+Host the site on the web (GitHub Pages now, an ATU server later) and bring it into Canvas; don't upload it
+to Canvas Files. Canvas blocks JavaScript in uploaded HTML files by default, and one room (about 180 MB)
+is a large share of a course's file quota.
+- **Embed a room in a Page:** open the room on its campus page → Share → *Embed in Canvas* → Copy, then paste
+  into the Canvas page's HTML editor. Scenarios run inside the page.
+- **Link from a module:** add the room's (or a scenario's) address as an *External URL* module item, set to open
+  in a new tab.
+- **VR and AR:** headsets need the room on its own page (the Full screen link), not inside Canvas's frame.
+- Each room and scenario has its own address (`sligo/index.html#work/<room>`, `scenarios/index.html#scenario/<id>`)
+  and a QR code, for lab sheets.
+- Recording scenario results in the Canvas gradebook would need an LTI 1.3 tool (a small server, registered by
+  ATU's Canvas administrators): see ROADMAP.md.
+
 ## VR (stage 1)
 Open the room in the **Meta Quest browser** and press **Enter VR** (WebXR).
 - Walk around the room for real (room-scale), or point at the floor and pull the trigger to teleport.
