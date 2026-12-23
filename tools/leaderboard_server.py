@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Serve ATU Server Rooms with a shared scenario leaderboard.
+
+    python3 tools/leaderboard_server.py [--port 8000] [--key SECRET]
+
+Run it from the site folder (the Start Server Rooms scripts do this). It serves the site like
+`python3 -m http.server`, plus /api/leaderboard:
+    GET     all entries (JSON list)
+    POST    add one entry (JSON object from viewer/leaderboard.js)
+    DELETE  clear the board; needs the header X-Leaderboard-Key to match --key (or LEADERBOARD_KEY)
+Entries are saved in leaderboard-data/leaderboard.json beside the site (not part of the repo).
+Everyone who opens the site from this computer (http://<this computer's address>:8000) shares one board.
+Standard library only.
+"""
+import argparse, json, os, re, threading, time
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+
+ap = argparse.ArgumentParser()
+ap.add_argument('--port', type=int, default=8000)
+ap.add_argument('--bind', default='0.0.0.0')
+ap.add_argument('--key', default=os.environ.get('LEADERBOARD_KEY', ''))
+args = ap.parse_args()
+
+ROOT = os.getcwd()
+DATA_DIR = os.path.join(ROOT, 'leaderboard-data'); os.makedirs(DATA_DIR, exist_ok=True)
+DATA = os.path.join(DATA_DIR, 'leaderboard.json')
+LOCK = threading.Lock()
+MAX_ENTRIES = 5000
+
+def load():
+    try:
+        with open(DATA) as f: d = json.load(f)
+        return d if isinstance(d, list) else []
+    except Exception: return []
+
+def save(d):
+    tmp = DATA + '.tmp'
+    with open(tmp, 'w') as f: json.dump(d[-MAX_ENTRIES:], f)
+    os.replace(tmp, DATA)
+
+def clean(e):
+    """Keep only the expected fields, with sane types and lengths."""
+    s = lambda v, n: re.sub(r'[<>\x00-\x1f]', '', str(v or ''))[:n].strip()
+    i = lambda v, lo, hi: max(lo, min(hi, int(v)))
+    out = {'id': s(e.get('id'), 24), 'scenario': s(e.get('scenario'), 24), 'title': s(e.get('title'), 80),
+           'room': s(e.get('room'), 80), 'roomName': s(e.get('roomName'), 80), 'name': s(e.get('name'), 24),
+           'ms': i(e.get('ms', 0), 1000, 6 * 3600 * 1000), 'hints': i(e.get('hints', 0), 0, 20), 'mistakes': i(e.get('mistakes', 0), 0, 50),
+           'date': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+    if not out['name'] or not re.fullmatch(r'[a-z0-9_-]+', out['scenario']): raise ValueError('bad entry')
+    return out
+
+class Handler(SimpleHTTPRequestHandler):
+    def _api(self): return self.path.split('?')[0].rstrip('/') == '/api/leaderboard'
+    def _json(self, code, obj):
+        b = json.dumps(obj).encode()
+        self.send_response(code); self.send_header('Content-Type', 'application/json'); self.send_header('Cache-Control', 'no-store')
+        self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        if self._api():
+            with LOCK: return self._json(200, load())
+        return super().do_GET()
+    def do_POST(self):
+        if not self._api(): return self.send_error(404)
+        try:
+            n = int(self.headers.get('Content-Length', 0))
+            if n > 4096: raise ValueError('too large')
+            e = clean(json.loads(self.rfile.read(n)))
+        except Exception: return self._json(400, {'error': 'bad entry'})
+        with LOCK: d = load(); d.append(e); save(d)
+        self._json(200, e)
+    def do_DELETE(self):
+        if not self._api(): return self.send_error(404)
+        if not args.key or self.headers.get('X-Leaderboard-Key', '') != args.key: return self._json(403, {'error': 'key'})
+        with LOCK: save([])
+        self._json(200, {'cleared': True})
+    def log_message(self, fmt, *a):
+        if self._api(): super().log_message(fmt, *a)
+
+print(f'ATU Server Rooms with a shared leaderboard on http://localhost:{args.port}/')
+print('Clearing the board is ' + ('allowed with the key you set.' if args.key else 'off (start with --key SECRET to allow it).'))
+ThreadingHTTPServer((args.bind, args.port), Handler).serve_forever()

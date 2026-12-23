@@ -34,6 +34,18 @@ to add another room.
 The editor keeps its settings and token separate from the Design Archive's, so publishing here never
 touches the archive repo, even though both sites are on the same domain.
 
+## Leaderboard
+The Scenarios page has a leaderboard of the fastest completed runs. Score = time + 30 s per hint + 60 s per
+mistake; failed runs don't count. Students add themselves under a nickname from the debrief at the end of a run.
+- **On GitHub Pages** (or any plain web server) the board is kept in each browser: good for one lab PC or a
+  projector demo, but each student's own device has its own board.
+- **Shared by a class:** run the site from a lab PC with **Start Server Rooms (Mac).command / (Windows).bat**,
+  which start `tools/leaderboard_server.py`. Everyone opening `http://<that PC's address>:8000` shares one board,
+  saved in `leaderboard-data/` on that PC. Set `LEADERBOARD_KEY` in the start script to be able to clear it
+  from the page. (Headsets need https for VR, so they should keep using the GitHub Pages address for VR and AR;
+  their runs then go to the headset's own board.)
+- Ask students to use nicknames or initials: the board is visible to everyone using it.
+
 ## Using it in Canvas
 Host the site on the web (GitHub Pages now, an ATU server later) and bring it into Canvas; don't upload it
 to Canvas Files. Canvas blocks JavaScript in uploaded HTML files by default, and one room (about 180 MB)

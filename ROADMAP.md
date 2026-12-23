@@ -7,6 +7,7 @@
 - Seven fault-finding scenarios with hints, mistakes, critical errors and debriefs
 - Site restructured like the ATU Library Design Archive: hub, campus catalogues, Manage rooms editor, Scenarios section
 - Combined view: scanned room with the interactive models in its racks
+- Scenario leaderboard (per browser, or shared via tools/leaderboard_server.py)
 - AR (passthrough): tabletop, full size, aligned to the real racks
 - VR stage 1 (WebXR): room-scale, teleport, snap turn, controller and hand-pinch rays, wrist panel
 
@@ -19,6 +20,6 @@
 - [ ] 3D scan in VR (PlayCanvas WebXR viewer or a lighter in-scene splat)
 - [ ] Exact device models once the computing lecturers confirm makes and models
 - [ ] More scenarios (switch PSU, blade swap, cable tracing, labelling audit)
-- [ ] Scenario results log for lecturers (export per student)
+- [ ] Scenario results log for lecturers (export per student); a shared leaderboard on an https server so headsets join it too
 - [ ] Canvas: ask ATU's Canvas team to allow embedding from the site's domain; later, an LTI 1.3 tool to send scenario results to the gradebook
 - [ ] Second server room (L3 scan trial)

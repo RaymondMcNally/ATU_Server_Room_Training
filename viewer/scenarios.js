@@ -3,7 +3,15 @@
 // Each run picks a random target. Critical errors (data loss, outage, handling powered parts) fail the run;
 // smaller slips are recorded as mistakes and shown in the debrief.
 
+import * as LB from './leaderboard.js';
+
 const CSS = `
+#scenModal .lb{margin:12px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#0c1117}
+#scenModal .lb b{color:var(--acc2)} #scenModal .lb .f{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+#scenModal .lb input{flex:1;min-width:140px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#141a22;color:var(--ink);font:inherit}
+#scenModal .lb small{color:var(--mute);display:block;margin-top:6px;font-size:11.5px}
+#scenModal .lb ol{margin:8px 0 0;padding-left:22px} #scenModal .lb li{margin:2px 0} #scenModal .lb li.me{color:var(--teal,#66ABA4);font-weight:600}
+#scenModal .lb .sc{color:var(--mute);font-variant-numeric:tabular-nums}
 #scenBtnPanel{position:fixed;top:56px;right:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:none;backdrop-filter:blur(6px)}
 #scenBtnPanel .hd{padding:12px 14px 6px;color:var(--acc2);font-weight:600;font-size:12px}
 #scenBtnPanel .sc{padding:10px 14px;border-top:1px solid var(--line)}
@@ -265,9 +273,40 @@ export function initScenarios(ctx) {
       ${pass ? '' : `<p>${esc(run.reason)}</p>`}
       <div class="kv"><span>Device</span><span>${esc(t)}</span><span>Time</span><span>${fmt(run.tEnd - run.t0)}</span><span>Hints used</span><span>${run.hints} of ${run.hintText.length}</span><span>Mistakes</span><span>${run.mistakes.length}</span></div>
       ${run.mistakes.length ? `<b>Mistakes</b><ul>${run.mistakes.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
+      ${pass ? lbBox(run) : ''}
       <b>Learning points</b><ul>${run.debrief.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`,
       [{ label: 'Try again (new device)', fn: () => start(run.sc.id) }, { label: 'Close', primary: true }]);
+    if (pass) wireLb(run);
   }
+  // leaderboard: a completed run can be added under a nickname; score = time + penalties for hints and mistakes
+  function lbBox(r) {
+    const e = { ms: r.tEnd - r.t0, hints: r.hints, mistakes: r.mistakes.length };
+    const pen = e.hints * LB.PENALTY.hint + e.mistakes * LB.PENALTY.mistake;
+    return `<div class="lb" id="lbBox"><b>Leaderboard</b> · score ${LB.fmt(LB.scoreOf(e))}${pen ? ` <span class="sc">(${LB.fmt(e.ms)} + ${LB.fmt(pen)} for hints and mistakes)</span>` : ''}
+      ${r.lbAdded ? '' : `<div class="f"><input id="lbName" maxlength="24" placeholder="Nickname or initials" value="${esc(LB.lastName())}" aria-label="Name for the leaderboard"><button id="lbAdd" class="on">Add to leaderboard</button></div>
+      <small>Shown to everyone who uses this ${'board'}: use a nickname or initials, not your full name. 30 s is added per hint and 60 s per mistake.</small>`}
+      <div id="lbRes"></div></div>`;
+  }
+  async function showLbResult(res, myId) {
+    const box = modal.querySelector('#lbRes'); if (!box) return;
+    box.innerHTML = `<p style="margin:8px 0 0">${res.rank ? `You're <b>${ordinal(res.rank)}</b> of ${res.of} on this scenario.` : ''}</p>
+      <ol>${res.top.map(x => `<li class="${x.id === myId ? 'me' : ''}">${esc(x.name)} <span class="sc">${LB.fmt(x.score)}${x.hints || x.mistakes ? ' · ' + [x.hints ? x.hints + (x.hints === 1 ? ' hint' : ' hints') : '', x.mistakes ? x.mistakes + (x.mistakes === 1 ? ' mistake' : ' mistakes') : ''].filter(Boolean).join(', ') : ''}</span></li>`).join('')}</ol>`;
+  }
+  function wireLb(r) {
+    const btn = modal.querySelector('#lbAdd'), inp = modal.querySelector('#lbName');
+    if (r.lbAdded) { showLbResult(r.lbAdded, r.lbAdded.entry.id); return; }
+    if (!btn) return;
+    const go = async () => {
+      const name = LB.cleanName(inp.value); if (!name) { inp.focus(); return; }
+      btn.disabled = true; btn.textContent = 'Adding…';
+      try {
+        const res = await LB.add({ scenario: r.sc.id, title: r.sc.title, room: ctx.room?.path || '', roomName: ctx.room?.name || '', name, ms: Math.round(r.tEnd - r.t0), hints: r.hints, mistakes: r.mistakes.length });
+        r.lbAdded = res; modal.querySelector('.lb .f')?.remove(); modal.querySelector('.lb small')?.remove(); showLbResult(res, res.entry.id);
+      } catch (e) { btn.disabled = false; btn.textContent = 'Add to leaderboard'; ctx.toast(e.message === 'name' ? 'Type a nickname first' : e.message); }
+    };
+    btn.onclick = go; inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') go(); };
+  }
+  const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   function onEvent(o, e, arg) {
     if (!run || run.status !== 'active') return;
     if (e === 'critical') { finish(false, arg); return; }

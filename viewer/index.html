@@ -481,7 +481,7 @@ renderer.setAnimationLoop(()=>{
   vr?.update(dt);
   if(!renderer.xr.isPresenting) controls.update(); syncScanCamera(); renderer.render(scene,camera);
 });
-scen=initScenarios({modelled, rebuild, fromBench, select:(o,f)=>select(o,f), toast, view:v=>goView(...V[v]), listChanged:()=>renderList(document.getElementById('q').value)});
+scen=initScenarios({room:{path:ROOM_PATH,name:room.name},modelled, rebuild, fromBench, select:(o,f)=>select(o,f), toast, view:v=>goView(...V[v]), listChanged:()=>renderList(document.getElementById('q').value)});
 vr=initVR({renderer,scene,camera,controls,room,scen,toast,
   getSel:()=>sel, getBench:()=>bench, select:o=>select(o), click:id=>document.getElementById(id).click(),
   pickPartRay:r=>pickPartRay(r), lastHit:()=>lastHit, pickDeviceRay:r=>pickDeviceRay(r),

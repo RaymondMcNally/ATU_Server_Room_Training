@@ -281,6 +281,26 @@
   .lvl{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--hair);color:var(--slate);margin-left:8px;vertical-align:2px}
   .steps-h{font-size:12.5px;color:#7E8385;margin:0 0 8px;padding-top:18px;border-top:1px solid rgba(255,255,255,.08)}
   .steps{margin:0 0 18px;padding-left:20px;color:#C9CCCD;font-size:14px;line-height:1.6}
+  /* leaderboard */
+  .lb-sec{padding:8px 0 56px;border-top:1px solid var(--hair);margin-top:8px}
+  .lb-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin:30px 0 6px}
+  .lb-head h2{font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:clamp(24px,3vw,32px);letter-spacing:-.02em;margin:0}
+  .lb-mode{font-size:13px;color:var(--slate)}
+  .lb-sec > p{color:var(--slate);font-size:15px;max-width:66ch;margin:0 0 18px}
+  table.lb{width:100%;border-collapse:collapse;font-size:14.5px;font-variant-numeric:tabular-nums}
+  table.lb th{text-align:left;font-weight:450;font-size:12.5px;color:var(--slate);padding:8px 10px;border-bottom:1px solid var(--ink)}
+  table.lb td{padding:11px 10px;border-bottom:1px solid var(--hair);vertical-align:baseline}
+  table.lb td.r{font-family:"Space Grotesk",sans-serif;font-size:17px;width:44px}
+  table.lb tr.top td.r{color:var(--teal)}
+  table.lb td.n{font-weight:500}
+  table.lb td.s{font-family:"Space Grotesk",sans-serif;font-size:16px}
+  table.lb .muted{color:var(--slate);font-size:13px}
+  .lb-empty{color:var(--slate);padding:18px 0}
+  .lb-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--slate)}
+  @media (max-width:640px){ table.lb .hide-s{display:none} }
+  .r-lb{list-style:none;margin:0 0 18px;padding:0;font-size:14px;color:#C9CCCD}
+  .r-lb li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+  .r-lb li span:last-child{color:#8B9092;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -313,7 +333,15 @@
       </div>
     </div>
   </header>
-  <main class="sheet"><div id="results"></div></main>
+  <main class="sheet"><div id="results"></div>
+    <section class="lb-sec" id="leaderboard" aria-labelledby="lb-title">
+      <div class="lb-head"><h2 id="lb-title">Leaderboard</h2><span class="lb-mode" id="lb-mode"></span></div>
+      <p>The fastest completed runs. Score is the time taken plus 30 seconds for each hint and 60 seconds for each mistake, so a clean run beats a quick, messy one. Failed runs don't count. Students add themselves under a nickname from the debrief at the end of a run.</p>
+      <div class="filter-row" id="lb-filters"><span class="axis">Scenario</span></div>
+      <div id="lb-table"></div>
+      <div class="lb-foot"><span id="lb-count"></span><button class="manage-link" id="lb-clear" type="button">Clear the leaderboard</button></div>
+    </section>
+  </main>
   <footer>
     <div class="sheet">
       <span>Scenarios · ATU Server Rooms</span>
@@ -344,6 +372,7 @@
 
 <script type="module">
 import { SCENARIO_INFO } from '../viewer/scenarios.js';
+import * as LB from '../viewer/leaderboard.js';
 const CAMPUSES = [ { id:'sligo', name:'Sligo' }, { id:'letterkenny', name:'Letterkenny' }, { id:'galway', name:'Galway' } ];
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 const HUE = { Servers:176, Power:32, Network:210 };
@@ -432,8 +461,9 @@ function open(s, trigger, fromHash){
     <dl class="v-meta"><dt>Equipment</dt><dd>${esc(s.equipment)}</dd><dt>Practises</dt><dd>${esc(s.skill)}</dd></dl>
     <p class="r-notes-h">The task</p><p class="r-notes">${esc(s.blurb)}</p>
     <p class="steps-h">How it runs</p><ol class="steps"><li>Read the ticket: it names a host or a symptom, not a rack.</li><li>Find the device from its hostname label, the Devices list (the asset register) and its fault lights.</li><li>Carry out the fix in the right order, on the rack or on the workbench.</li><li>Read the debrief. Use Hint if you're stuck; hints and mistakes are counted.</li></ol>
+    <p class="r-docs-h">Fastest times</p><ul class="r-lb" id="r-lb"><li><span>Loading…</span><span></span></li></ul>
     <p class="r-docs-h">Rooms with this scenario</p><div class="r-rooms">${rooms.map(p => `<button type="button" data-room="${ROOMS.indexOf(p)}"><span>${esc(p.title)}</span><small>${esc(p.campus.name)}${p.studio ? ' · ' + esc(p.studio) : ''}</small></button>`).join('') || '<p class="r-notes empty-note">None yet.</p>'}</div>`;
-  infoOpen = innerWidth > 760; applyInfo();
+  infoOpen = innerWidth > 760; applyInfo(); railBoard();
   viewer.classList.add('on'); document.body.style.overflow = 'hidden';
   load();
   const h = '#scenario/' + encodeURIComponent(s.id);
@@ -455,7 +485,38 @@ function fromHash(){
   if (s){ if (cur !== s) open(s, null, true); } else if (cur) close(true);
 }
 addEventListener('popstate', () => { pushed = false; fromHash(); });
-render(); fromHash();
+/* leaderboard */
+let lbScen = 'all';
+async function railBoard(){
+  const el = document.getElementById('r-lb'); if (!el || !cur) return;
+  const b = (await LB.board(cur.id)).slice(0, 5);
+  el.innerHTML = b.length ? b.map((e, i) => `<li><span>${i + 1}. ${esc(e.name)}</span><span>${LB.fmt(e.score)}</span></li>`).join('') : '<li><span>No completed runs yet: be the first.</span><span></span></li>';
+}
+async function renderBoard(){
+  const rows = await LB.board(lbScen === 'all' ? null : lbScen);
+  const f = $('lb-filters'); f.querySelectorAll('.filter').forEach(n => n.remove());
+  const counts = {}; (await LB.board(null)).forEach(e => counts[e.scenario] = (counts[e.scenario] || 0) + 1);
+  const mk = (label, val, n) => { const b = document.createElement('button'); b.className = 'filter'; b.setAttribute('aria-pressed', lbScen === val); b.innerHTML = n == null ? label : `${label}<span class="count">${n}</span>`; b.onclick = () => { lbScen = val; renderBoard(); }; f.appendChild(b); };
+  mk('All', 'all', Object.values(counts).reduce((a, b) => a + b, 0));
+  DATA.forEach(s => mk(s.title, s.id, counts[s.id] || 0));
+  const title = id => (DATA.find(s => s.id === id) || {}).title || id;
+  const shown = rows.slice(0, 50);
+  $('lb-table').innerHTML = shown.length ? `<table class="lb"><thead><tr><th>#</th><th>Name</th>${lbScen === 'all' ? '<th>Scenario</th>' : ''}<th>Score</th><th class="hide-s">Time</th><th class="hide-s">Hints</th><th class="hide-s">Mistakes</th><th class="hide-s">Room</th><th class="hide-s">Date</th></tr></thead><tbody>${shown.map((e, i) =>
+    `<tr class="${i < 3 ? 'top' : ''}"><td class="r">${i + 1}</td><td class="n">${esc(e.name)}</td>${lbScen === 'all' ? `<td>${esc(title(e.scenario))}</td>` : ''}<td class="s">${LB.fmt(e.score)}</td><td class="hide-s">${LB.fmt(e.ms)}</td><td class="hide-s">${e.hints}</td><td class="hide-s">${e.mistakes}</td><td class="hide-s muted">${esc(e.roomName || '')}</td><td class="hide-s muted">${esc(new Date(e.date).toLocaleDateString('en-IE', { day:'numeric', month:'short' }))}</td></tr>`).join('')}</tbody></table>`
+    : `<p class="lb-empty">${lbScen === 'all' ? 'No completed runs yet.' : 'No completed runs of this scenario yet.'} Start a scenario above, finish it, and add your nickname in the debrief.</p>`;
+  $('lb-count').textContent = rows.length > 50 ? `Showing the top 50 of ${rows.length}.` : '';
+}
+LB.mode().then(m => { $('lb-mode').textContent = m === 'shared' ? 'Shared by everyone using this server' : 'Kept in this browser'; });
+$('lb-clear').onclick = async () => {
+  const m = await LB.mode();
+  let key = '';
+  if (m === 'shared'){ key = prompt('Clear the shared leaderboard for everyone? Enter the key the leaderboard server was started with:'); if (key === null) return; }
+  else if (!confirm('Clear the leaderboard kept in this browser?')) return;
+  try { await LB.clear(key); renderBoard(); railBoard(); } catch(e){ alert(e.message); }
+};
+LB.onChange(() => { renderBoard(); railBoard(); });
+setInterval(() => { if (!document.hidden) { renderBoard(); railBoard(); } }, 20000);   // shared board: others' runs appear
+render(); renderBoard(); fromHash();
 </script>
 </body>
 </html>
