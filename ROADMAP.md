@@ -7,10 +7,12 @@
 - Seven fault-finding scenarios with hints, mistakes, critical errors and debriefs
 - Multi-room portal (`rooms/`, `room.json`, shared viewer)
 - Combined view: scanned room with the interactive models in its racks
+- AR (passthrough): tabletop, full size, aligned to the real racks
 - VR stage 1 (WebXR): room-scale, teleport, snap turn, controller and hand-pinch rays, wrist panel
 
 ## Next
-- [ ] Test VR stage 1 on Quest 3 in the XR room; tune panel position, ray length, text size
+- [ ] Test VR and AR on Quest 3 in the XR room; tune panel position, ray length, text size
+- [ ] Try AR alignment in the real server room; add QR-code alignment if the two-point method drifts
 - [ ] Merge static rack geometry to raise VR frame rate
 - [ ] VR stage 2: grab-and-place parts by hand, physical buttons, mixed-reality passthrough placement
 - [ ] VR stage 3: shared multi-user sessions over the XR room VLAN, instructor view and projector mirror

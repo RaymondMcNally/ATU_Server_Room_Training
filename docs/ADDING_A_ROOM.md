@@ -42,6 +42,8 @@ Create `rooms/<id>/room.json` (copy `rooms/sligo-pod-1/room.json`):
 | `scan.matrix` | 16 numbers, row-major: scan → model coordinates |
 | `views` | Desktop camera positions `[[x,y,z],[targetX,targetY,targetZ]]` for the view buttons |
 | `vrStart`, `vrSpots` | Where VR users start and the teleport spots `[x,0,z,rotationY]` |
+| `ar.centre`, `ar.tableScale` | AR: the room point placed where the user points, and the tabletop scale |
+| `ar.alignA`, `ar.alignB` | AR: two floor points (`pos`) and how to find them in the real room (`label`), for lining up with the real racks |
 | `vrBounds` | `[minX,minZ,maxX,maxZ]` of open floor users may teleport to beyond the modelled floor |
 
 Add a `thumb.jpg` (about 1280×800) and an entry to `rooms/rooms.json`. The room then appears in the portal.

@@ -1,4 +1,7 @@
-// WebXR (VR) mode for the Quest browser and other headsets.
+// WebXR VR and AR (passthrough) modes for the Quest browser and other headsets.
+// AR: the room is placed in the real world full size on the floor, as a tabletop miniature, or lined up
+// with the real racks from two floor points. Placement moves and scales the dolly (the XR origin) so
+// the room's own coordinates never change and every interaction keeps working.
 // Room-scale walking from a 'local-floor' origin, teleport by pointing at the floor, snap-turn on the
 // thumbstick, and controller or hand-pinch rays that drive the same interactions as the mouse.
 // A canvas-drawn wrist panel replaces the HTML panels, which are not visible inside a headset.
@@ -9,25 +12,36 @@ const PM = [0.2, 0.2 * PH / PW];     // panel size in metres
 
 export function initVR(ctx) {
   const { renderer, scene, camera, controls, room } = ctx;
-  const btn = document.getElementById('bVR');
+  const btn = document.getElementById('bVR'), btnAR = document.getElementById('bAR');
   if (!navigator.xr || !btn) return null;
   renderer.xr.enabled = true;
   renderer.xr.setReferenceSpaceType('local-floor');
   renderer.xr.setFoveation?.(1);
   navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) btn.style.display = ''; }).catch(() => {});
+  if (btnAR) navigator.xr.isSessionSupported('immersive-ar').then(ok => { if (ok) btnAR.style.display = ''; }).catch(() => {});
+  const AR = room.ar || {};
+  const TABLE_SCALE = AR.tableScale || 15;              // tabletop miniature: 1:15
+  const CENTRE = new THREE.Vector3(...(AR.centre || [0, 0, 0]));
 
   // ---- player rig: the dolly is moved by teleport / snap turn; the headset moves the camera inside it
   const dolly = new THREE.Group(); dolly.name = 'vr-dolly'; scene.add(dolly);
-  let session = null, saved = null;
-  btn.onclick = async () => {
+  let session = null, saved = null, isAR = false;
+  // placing: null, 'floor', 'table', 'align1', 'align2'
+  let placing = null, alignP1 = null, placedAs = null;
+  async function start(ar) {
     if (session) { session.end(); return; }
     try {
-      session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
+      const optionalFeatures = ['local-floor', 'bounded-floor', 'hand-tracking'];
+      if (ar) optionalFeatures.push('hit-test', 'anchors', 'plane-detection');
+      session = await navigator.xr.requestSession(ar ? 'immersive-ar' : 'immersive-vr', { optionalFeatures });
+      isAR = ar;
       await renderer.xr.setSession(session);
       session.addEventListener('end', onEnd);
       onStart();
-    } catch (e) { session = null; ctx.toast('Could not start VR: ' + (e.message || e)); }
-  };
+    } catch (e) { session = null; ctx.toast(`Could not start ${ar ? 'AR' : 'VR'}: ` + (e.message || e)); }
+  }
+  btn.onclick = () => start(false);
+  if (btnAR) btnAR.onclick = () => start(true);
   function goSpot(k) {
     const s = (room.vrSpots || {})[k]; if (!s) return;
     dolly.position.set(s[0], 0, s[2]); dolly.rotation.set(0, s[3] || 0, 0);
@@ -35,15 +49,69 @@ export function initVR(ctx) {
   function onStart() {
     saved = { p: camera.position.clone(), q: camera.quaternion.clone() };
     controls.enabled = false;
-    dolly.position.set(...room.vrStart.pos); dolly.rotation.set(0, room.vrStart.rotY || 0, 0);
     dolly.add(camera); camera.position.set(0, 0, 0); camera.quaternion.identity();
+    dolly.scale.setScalar(1);
+    if (isAR) {
+      // start with a tabletop miniature in front of the user, then ask them to place it
+      place('table', new THREE.Vector3(0, 0.85, -0.8), new THREE.Vector3(0, 1.6, 0));
+      placing = 'table'; reticle.visible = true;
+      notify('Point at a table or the floor and pull the trigger (or pinch) to place the room.');
+    } else {
+      dolly.position.set(...room.vrStart.pos); dolly.rotation.set(0, room.vrStart.rotY || 0, 0);
+    }
     panel.visible = true; page = 'main'; draw();
-    ctx.onEnter?.();
+    ctx.onEnter?.(isAR);
+    for (const C of ctrls) if (C.src) requestHits(C);
   }
   function onEnd() {
+    for (const C of ctrls) { C.hits?.cancel?.(); C.hits = null; }
     session = null; scene.add(camera); camera.position.copy(saved.p); camera.quaternion.copy(saved.q);
-    controls.enabled = true; panel.visible = false; ctx.onExit?.();
+    dolly.scale.setScalar(1); dolly.position.set(0, 0, 0); dolly.rotation.set(0, 0, 0);
+    placing = null; reticle.visible = false; markers.forEach(m => m.visible = false);
+    controls.enabled = true; panel.visible = false; ctx.onExit?.(isAR); isAR = false;
   }
+
+  // ---- AR placement. Points are in the real-world (reference) space, which is the dolly's local space.
+  // Dolly matrix D maps real -> room coordinates: D = T · Ry(phi) · S(s). Placing room point A at real
+  // point p means T = A - Ry(phi)·s·p.
+  const yawOf = v => Math.atan2(v.x, v.z);
+  function setDolly(A, p, phi, s) {
+    dolly.rotation.set(0, phi, 0); dolly.scale.setScalar(s);
+    const rp = p.clone().multiplyScalar(s).applyAxisAngle(new THREE.Vector3(0, 1, 0), phi);
+    dolly.position.copy(A).sub(rp);
+  }
+  // full size or tabletop: room centre at p, with Row A's fronts facing the user
+  function place(kind, p, head) {
+    const toUser = head.clone().sub(p); toUser.y = 0;
+    const phi = -yawOf(toUser.lengthSq() > 1e-6 ? toUser : new THREE.Vector3(0, 0, 1));
+    setDolly(CENTRE, p, phi, kind === 'table' ? TABLE_SCALE : 1);
+    placedAs = kind;
+  }
+  // line the room up with the real racks: two floor points along the front of a rack row
+  function align(p1, p2) {
+    const a = new THREE.Vector3(...AR.alignA.pos), b = new THREE.Vector3(...AR.alignB.pos);
+    const vReal = p2.clone().sub(p1), vModel = b.clone().sub(a); vReal.y = 0; vModel.y = 0;
+    setDolly(a, new THREE.Vector3(p1.x, 0, p1.z), yawOf(vModel) - yawOf(vReal), 1);
+    placedAs = 'aligned';
+    const diff = (vReal.length() - vModel.length()) * 100;
+    notify(`Lined up with the real racks. Measured ${vReal.length().toFixed(2)} m between the corners; the model has ${vModel.length().toFixed(2)} m` +
+      (Math.abs(diff) > 5 ? ` (${diff > 0 ? '+' : ''}${diff.toFixed(0)} cm: check the corners and align again).` : '.'));
+  }
+  function localHead() { const h = camera.position.clone(); h.y = 0; return h; }   // camera is in the dolly: local = real space
+  function onPlace(p) {
+    if (placing === 'floor' || placing === 'table') { place(placing, p, camera.position); placing = null; }
+    else if (placing === 'align1') { alignP1 = p.clone(); markers[0].position.copy(p); markers[0].visible = true; placing = 'align2';
+      notify(`Now the second point: ${AR.alignB.label}.`); return; }
+    else if (placing === 'align2') { markers[1].position.copy(p); markers[1].visible = true; align(alignP1, p); placing = null; }
+    reticle.visible = !!placing; draw();
+  }
+  function startPlacing(kind) {
+    placing = kind; reticle.visible = true; markers.forEach(m => m.visible = false);
+    if (kind === 'align1') notify(`Stand facing the real racks. Point at the floor at the ${AR.alignA.label} and pull the trigger.`);
+    else notify(kind === 'table' ? 'Point at a table and pull the trigger to set the miniature down.' : 'Point at the floor where the middle of the room should be and pull the trigger.');
+    draw();
+  }
+  void localHead;
 
   // ---- wrist panel (canvas texture)
   const cv = document.createElement('canvas'); cv.width = PW; cv.height = PH;
@@ -74,7 +142,7 @@ export function initVR(ctx) {
     buttons = [];
     g.clearRect(0, 0, PW, PH);
     g.fillStyle = '#121820ee'; g.beginPath(); g.roundRect(0, 0, PW, PH, 26); g.fill();
-    g.fillStyle = '#8b96a5'; g.font = '22px system-ui,sans-serif'; g.fillText('ATU Server Rooms · VR', 24, 40);
+    g.fillStyle = '#8b96a5'; g.font = '22px system-ui,sans-serif'; g.fillText(`ATU Server Rooms · ${isAR ? 'AR' : 'VR'}`, 24, 40);
     g.fillStyle = '#e8ecf1'; g.font = '600 26px system-ui,sans-serif'; wrap(room.name, 24, 74, PW - 48, 30, 1);
     let y = 112;
     const si = ctx.scen?.vrInfo?.(), run = si?.run;
@@ -119,15 +187,24 @@ export function initVR(ctx) {
         button('Deselect', 24, y, 290, 60, () => ctx.select(null)); y += 74;
       } else {
         g.fillStyle = '#b8c2cf'; g.font = '24px system-ui,sans-serif';
-        y = wrap('Point and pull the trigger (or pinch) to select a device or operate a part. Point at the floor to teleport. Push the thumbstick left or right to turn.', 24, y + 10, PW - 48, 30) + 10;
+        y = wrap(isAR ? 'Point and pull the trigger (or pinch) to select a device or operate a part. Walk around the room; use the buttons below to move it.'
+          : 'Point and pull the trigger (or pinch) to select a device or operate a part. Point at the floor to teleport. Push the thumbstick left or right to turn.', 24, y + 10, PW - 48, 30) + 10;
       }
       if (run) button(`Scenario: ${run.title}`, 24, y, PW - 48, 64, () => { page = 'scenario'; }, run.status === 'active');
       else button('Scenarios', 24, y, PW - 48, 64, () => { page = 'list'; });
       y += 78;
-      const spots = Object.keys(room.vrSpots || {});
-      spots.forEach((k, i) => button(room.viewNames?.[k] || k, 24 + i * 152, y, 140, 56, () => goSpot(k)));
+      if (isAR) {
+        g.fillStyle = '#8b96a5'; g.font = '20px system-ui,sans-serif';
+        g.fillText(placing ? 'Placing: point and pull the trigger' : `Room: ${({ floor: 'full size', table: 'tabletop 1:' + TABLE_SCALE, aligned: 'lined up with the real racks' })[placedAs] || ''}`, 24, y + 4); y += 16;
+        button('Full size', 24, y, 186, 56, () => startPlacing('floor'), placing === 'floor');
+        button('Tabletop', 227, y, 186, 56, () => startPlacing('table'), placing === 'table');
+        if (AR.alignA && AR.alignB) button('Align racks', 430, y, 186, 56, () => startPlacing('align1'), placing === 'align1' || placing === 'align2');
+      } else {
+        const spots = Object.keys(room.vrSpots || {});
+        spots.forEach((k, i) => button(room.viewNames?.[k] || k, 24 + i * 152, y, 140, 56, () => goSpot(k)));
+      }
       y += 70;
-      button('Exit VR', 24, PH - 84, 180, 60, () => session?.end());
+      button(isAR ? 'Exit AR' : 'Exit VR', 24, PH - 84, 180, 60, () => session?.end());
     }
     if (note && performance.now() - noteT < 5000) {
       g.fillStyle = '#101820'; g.strokeStyle = '#3d8bff'; g.lineWidth = 2; g.beginPath(); g.roundRect(220, PH - 92, PW - 240, 76, 12); g.fill(); g.stroke();
@@ -148,12 +225,37 @@ export function initVR(ctx) {
     body.position.z = 0.03; gr.add(body);
     const dot = new THREE.Mesh(new THREE.SphereGeometry(0.007, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }));
     dot.renderOrder = 11; dot.visible = false; scene.add(dot);
-    const C = { c, gr, line, dot, src: null, turnLatch: false };
-    c.addEventListener('connected', e => { C.src = e.data; body.visible = !e.data.hand; });
-    c.addEventListener('disconnected', () => { C.src = null; });
+    const C = { c, gr, line, dot, body, src: null, turnLatch: false };
+    c.addEventListener('connected', e => { C.src = e.data; body.visible = !e.data.hand; requestHits(C); });
+    c.addEventListener('disconnected', () => { C.src = null; C.hits?.cancel?.(); C.hits = null; });
     c.addEventListener('select', () => onSelect(C));
     return C;
   });
+  // AR reticle and alignment markers live in real-world space (children of the dolly)
+  const ringGeo = new THREE.RingGeometry(0.05, 0.065, 40).rotateX(-Math.PI / 2);
+  const reticle = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x3d8bff, depthTest: false }));
+  reticle.renderOrder = 12; reticle.visible = false; dolly.add(reticle);
+  const markers = [0xffb020, 0x5fd38a].map(c => { const m = new THREE.Group();
+    m.add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.3, 8).translate(0, 0.15, 0), new THREE.MeshBasicMaterial({ color: c })));
+    m.add(new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: c, depthTest: false })));
+    m.visible = false; dolly.add(m); return m; });
+  function requestHits(C) {
+    if (!isAR || !session || C.hits || !C.src || !session.requestHitTestSource) return;
+    session.requestHitTestSource({ space: C.src.targetRaySpace }).then(h => { C.hits = h; }).catch(() => {});
+  }
+  // where a controller points in real space: the headset's hit test (tables, floor) or the floor plane
+  const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion();
+  function realPoint(C) {
+    const frame = renderer.xr.getFrame?.(), ref = renderer.xr.getReferenceSpace?.();
+    if (frame && ref && C.hits) {
+      const r = frame.getHitTestResults(C.hits)[0]?.getPose(ref);
+      if (r) return new THREE.Vector3(r.transform.position.x, r.transform.position.y, r.transform.position.z);
+    }
+    _o.copy(C.c.position); _q.copy(C.c.quaternion); _d.set(0, 0, -1).applyQuaternion(_q);
+    if (_d.y > -0.05) return null;
+    const t = -_o.y / _d.y; return t < 8 ? _o.clone().addScaledVector(_d, t) : null;
+  }
+  let lastC = null;
   const leftGrip = () => ctrls.find(C => C.src?.handedness === 'left')?.gr;
   function setRay(C) {
     tmpM.identity().extractRotation(C.c.matrixWorld);
@@ -172,6 +274,7 @@ export function initVR(ctx) {
     const ph = panelHit(); if (ph) return { kind: 'panel', point: ph.h.point, b: ph.b };
     const p = ctx.pickPartRay(ray); if (p) return { kind: 'part', point: ctx.lastHit().point, p, hit: ctx.lastHit() };
     const dh = ctx.pickDeviceRay(ray); if (dh) return { kind: 'device', point: dh.point, o: dh.object };
+    if (isAR) return null;
     const fh = ray.intersectObjects(ctx.floorTargets(), true).find(h => visible(h.object) && [].concat(h.object.material).some(m => m && m.visible !== false));
     if (fh && /^floor/i.test(fh.object.name || '')) return { kind: 'floor', point: fh.point };
     if (fh) return { kind: 'blocked', point: fh.point };
@@ -185,6 +288,12 @@ export function initVR(ctx) {
   }
   function visible(o) { for (; o; o = o.parent) if (!o.visible) return false; return true; }
   function onSelect(C) {
+    lastC = C;
+    if (placing) {
+      setRay(C); const ph = panelHit(); if (ph) { ph.b?.fn(); draw(); return; }
+      const p = realPoint(C); if (p) onPlace(p); else notify('Point at the floor or a table (the trigger needs a surface).');
+      return;
+    }
     const t = target(C); if (!t) return;
     if (t.kind === 'panel') { t.b?.fn(); draw(); return; }
     if (t.kind === 'part') { const m = ctx.clickPart(t.p, t.hit); if (m) notify(m); return; }
@@ -208,13 +317,21 @@ export function initVR(ctx) {
   const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3();
   function update(dt) {
     if (!renderer.xr.isPresenting) return;
+    ray.far = 12 * dolly.scale.x;
+    reticle.scale.setScalar(1 / dolly.scale.x); markers.forEach(m => m.scale.setScalar(1 / dolly.scale.x));
+    if (placing) {
+      const C = (lastC?.src ? lastC : null) || ctrls.find(c => c.src?.handedness === 'right') || ctrls.find(c => c.src);
+      const p = C && realPoint(C);
+      reticle.visible = !!p; if (p) reticle.position.copy(p);
+    }
     for (const C of ctrls) {
       const t = C.src ? target(C) : null;
-      const len = t ? ray.ray.origin.distanceTo(t.point) : 3;
-      C.line.scale.z = len; C.line.material.color.setHex(t?.kind === 'floor' ? 0x5fd38a : t?.kind === 'blocked' || !t ? 0x7fb2ff : 0xffb020);
+      // controller visuals stay real size when the room is scaled (tabletop): undo the dolly scale
+      const s = dolly.scale.x, len = t ? ray.ray.origin.distanceTo(t.point) : 3 * s;
+      C.line.scale.set(1 / s, 1 / s, len / s); C.body.scale.setScalar(1 / s); C.dot.scale.setScalar(s); C.line.material.color.setHex(t?.kind === 'floor' ? 0x5fd38a : t?.kind === 'blocked' || !t ? 0x7fb2ff : 0xffb020);
       C.dot.visible = !!t; if (t) C.dot.position.copy(t.point);
       const gp = C.src?.gamepad;
-      if (gp && gp.axes.length >= 4 && C.src.handedness === 'right') {
+      if (!isAR && gp && gp.axes.length >= 4 && C.src.handedness === 'right') {
         const x = gp.axes[2];
         if (Math.abs(x) > 0.7 && !C.turnLatch) { C.turnLatch = true; snapTurn(C, Math.sign(x)); }
         if (Math.abs(x) < 0.3) C.turnLatch = false;
@@ -225,12 +342,12 @@ export function initVR(ctx) {
     if (lg && lg.visible) { tmpM.multiplyMatrices(lg.matrixWorld, off); tmpM.decompose(panel.position, panel.quaternion, tmpS); }
     else {
       camera.getWorldPosition(tmpV); camera.getWorldQuaternion(tmpQ);
-      const want = new THREE.Vector3(-0.18, -0.12, -0.45).applyQuaternion(tmpQ).add(tmpV);
-      panel.position.lerp(want, Math.min(1, dt * 3)); panel.quaternion.slerp(tmpQ, Math.min(1, dt * 3));
+      const want = new THREE.Vector3(-0.18, -0.12, -0.45).multiplyScalar(dolly.scale.x).applyQuaternion(tmpQ).add(tmpV);
+      panel.position.lerp(want, Math.min(1, dt * 3)); panel.quaternion.slerp(tmpQ, Math.min(1, dt * 3)); panel.scale.setScalar(dolly.scale.x);
     }
     redraw += dt; if (redraw > 0.5) { redraw = 0; draw(); }
   }
-  return { update, notify, presenting: () => renderer.xr.isPresenting, refresh: draw,
+  return { update, notify, presenting: () => renderer.xr.isPresenting, isAR: () => isAR, refresh: draw,
     // for testing outside a headset
-    _test: { target: (i) => { const t = target(ctrls[i]); if (!t) return { none: true, ray: [ray.ray.origin.toArray(), ray.ray.direction.toArray()] }; return { kind: t.kind, p: t.point.toArray().map(v => +v.toFixed(2)), o: t.o?.name, ray: [ray.ray.origin.toArray(), ray.ray.direction.toArray()], hits: ray.intersectObjects(ctx.floorTargets(), true).slice(0, 4).map(h => h.object.name + '@' + h.distance.toFixed(2)) }; }, canvas: cv, dolly, camera, scene, panel, page: () => page, labels: () => buttons.map(b => b.label), setPage: (p) => { page = p; draw(); }, press: (label) => { const b = buttons.find(x => x.label === label); b?.fn(); draw(); return !!b; } } };
+    _test: { placing: () => placing, placedAs: () => placedAs, startPlacing, markers, reticle, target: (i) => { const t = target(ctrls[i]); if (!t) return { none: true, ray: [ray.ray.origin.toArray(), ray.ray.direction.toArray()] }; return { kind: t.kind, p: t.point.toArray().map(v => +v.toFixed(2)), o: t.o?.name, ray: [ray.ray.origin.toArray(), ray.ray.direction.toArray()], hits: ray.intersectObjects(ctx.floorTargets(), true).slice(0, 4).map(h => h.object.name + '@' + h.distance.toFixed(2)) }; }, canvas: cv, dolly, camera, scene, panel, page: () => page, labels: () => buttons.map(b => b.label), setPage: (p) => { page = p; draw(); }, press: (label) => { const b = buttons.find(x => x.label === label); b?.fn(); draw(); return !!b; } } };
 }

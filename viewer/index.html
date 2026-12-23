@@ -64,6 +64,7 @@
   <button id="bQ" title="Switch between the full-detail scan and a lighter copy for phones and headsets">Scan: Full detail</button>
   <button id="bCab" title="Show the scanned rear cabling (hides the backs of the modelled equipment)">Cabling</button>
   <button id="bVR" style="display:none" class="on" title="Enter VR (Quest browser or other WebXR headset)">Enter VR</button>
+  <button id="bAR" style="display:none" class="on" title="Passthrough AR on Quest 3 or an Android phone: place the room on the floor, a table, or line it up with the real racks">Enter AR</button>
   <button id="bTasks">Scenarios</button>
   <button id="bList">Devices</button>
 </header>
@@ -209,7 +210,7 @@ function setOutline(o){
 }
 const toastEl=document.getElementById('toast'); let toastT=0;
 function toast(m){ vr?.notify(m); toastEl.textContent=m; toastEl.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>toastEl.style.display='none',2800); }
-let scen=null, vr=null;
+let scen=null, vr=null, arSaved=null;
 function taskEvent(o,e,arg){ scen?.onEvent(o,e,arg); updHands(); }
 function updHands(){
   const el=document.getElementById('hands'), M=sel?.userData.model;
@@ -472,8 +473,11 @@ vr=initVR({renderer,scene,camera,controls,room,scen,toast,
   getSel:()=>sel, getBench:()=>bench, select:o=>select(o), click:id=>document.getElementById(id).click(),
   pickPartRay:r=>pickPartRay(r), lastHit:()=>lastHit, pickDeviceRay:r=>pickDeviceRay(r),
   clickPart:(p,hit)=>active(bench||sel).click(p,hit), floorTargets:()=>[root],
-  onEnter:()=>{ if(viewMode!=='model') setMode('model'); document.body.classList.add('xr'); },
-  onExit:()=>document.body.classList.remove('xr')});
+  onEnter:(ar)=>{ if(viewMode!=='model') setMode('model'); document.body.classList.add('xr');
+    // AR: no background or floor slab, so passthrough shows round the racks
+    if(ar){ arSaved={bg:scene.background}; scene.background=null; for(const o of shellMeshes) if(o.name==='Floor'){ arSaved.floor=o.visible; o.visible=false; } } },
+  onExit:(ar)=>{ document.body.classList.remove('xr');
+    if(ar&&arSaved){ scene.background=arSaved.bg; for(const o of shellMeshes) if(o.name==='Floor') o.visible=arSaved.floor; arSaved=null; } }});
 if(location.hash==='#scenarios') scen.toggle();
 window.__ready=true;
 window.__api={vr:()=>vr,

@@ -140,5 +140,29 @@
   -1.8,
   5.7,
   5.6
- ]
+ ],
+ "ar": {
+  "centre": [
+   2.17,
+   0,
+   1.99
+  ],
+  "tableScale": 15,
+  "alignA": {
+   "pos": [
+    0.11,
+    0,
+    3.84
+   ],
+   "label": "left front corner of rack A1 (on the floor)"
+  },
+  "alignB": {
+   "pos": [
+    4.11,
+    0,
+    3.84
+   ],
+   "label": "right front corner of rack A5 (on the floor)"
+  }
+ }
 }

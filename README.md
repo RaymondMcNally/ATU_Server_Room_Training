@@ -20,6 +20,18 @@ Open the room in the **Meta Quest browser** and press **Enter VR** (WebXR).
   the scenario list, the ticket, hints and the debrief, and jump points for Row A, Row B and the hot aisle.
 - The 3D scan view is desktop-only for now; VR uses the training model.
 
+## AR (passthrough)
+On a Quest 3 (or an Android phone with Chrome), press **Enter AR**. The training model appears in your real
+surroundings; use the wrist panel to move it:
+- **Tabletop** – a 1:15 miniature of the room set down on a table (or the floor). It starts this way.
+- **Full size** – the room at real size on the floor, with Row A facing you. Walk around and into the aisles.
+- **Align racks** – line the model up with the real racks: stand facing Row A and point at the floor at the
+  left front corner of rack A1, then the right front corner of rack A5. The panel reports the measured
+  distance against the model's (4.00 m) so a bad pick is obvious. Then every server, label and fault scenario
+  sits on the real kit.
+Selecting, the bench and the scenarios work in every placement. On Quest, tables are found by the headset's
+room setup (Space Setup); without it, points land on the floor.
+
 ## What it does
 - **Combined** view: the scanned room (walls, containment, rack frames, cabling) with the interactive models
   sitting in its racks. The scanned devices are cut out of this copy of the scan (`tools/cut_shell.py`), and the
