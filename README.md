@@ -13,8 +13,13 @@ rebuilt from an XGRIDS PortalCam 3D Gaussian Splat scan.
 - Every identified device is an interactive 3D model (`equipment.js`): Dell-style, HPE-style and
   generic 1U/2U servers, 24/48-port switches, patch panels, UPS units and battery pack, the 10U blade
   enclosure, lab trainers, the 5U chassis, the network shelf and generic appliances.
-- Put any device **on the bench** (it slides out and lifts onto a trolley) to work on it: bezels,
-  hot-swap drives, top covers, fans, memory, blades, battery cartridges and power supplies.
+- Put any device **on the bench** (it slides out and lifts onto a workbench) to work on it. Removed parts
+  (bezel, top cover, air shroud, heatsinks) are set down on the bench and refitted by tapping them;
+  **Turn around** shows the rear. Servers follow the real order: cover → air shroud → heatsinks/memory.
+- Servers on the bench are high-detail models: drive carriers with swing-out handles and labelled drives,
+  control panels and information tag, backplane and SAS cables, fan cage, air shroud, CPUs under heatsinks
+  with heat pipes and captive screws, memory slots with ejector clips, power regulation, chipset, CMOS
+  battery, PCIe risers with cards, RAID controller, network daughter card, power supplies and rear I/O.
   Switch and patch-panel ports can be patched in the rack.
 - Training tasks (Tasks button): replace a failed drive (A2 U17), replace a UPS battery (B4 U3),
   and patch a new connection (patch panel A1 U34 → switch A4 U35, port 12).

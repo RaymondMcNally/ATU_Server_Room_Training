@@ -161,32 +161,45 @@ function part(name, off, opts = {}) {
 export function partOf(obj) { while (obj && !obj.userData.part) obj = obj.parent; return obj; }
 
 // Shared bits every model gets: ears, a chassis shell or tub, and the part animator.
+// A part moves between home and home+off (or to an absolute bench position `to`, optionally turned to `rotTo`),
+// on a small arc when it is set aside. `subs` are child pieces that turn with it (drive handles, clips, latches).
 function base(info) {
   const H = info.height_u * U - 0.0014, D = info.size[2];
   const group = new THREE.Group(), parts = [];
-  const add = (p) => { p.userData.part.home = p.position.clone(); group.add(p); parts.push(p); return p; };
+  const add = (p) => {
+    const P = p.userData.part;
+    P.home = p.position.clone(); P.homeQ = p.quaternion.clone();
+    if (P.to) { P.off = new THREE.Vector3(...P.to).sub(P.home); P.arc ??= 0.12; }
+    if (P.rotTo) P.rotQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(...P.rotTo)).premultiply(P.homeQ);
+    group.add(p); parts.push(p); return p;
+  };
   const ears = () => {
     const M = mats();
     group.add(box(0.024, H, 0.004, M.ear, -EAR + 0.012, H / 2, 0.002));
     group.add(box(0.024, H, 0.004, M.ear, EAR - 0.012, H / 2, 0.002));
   };
+  function pose(p) {
+    const P = p.userData.part, k = P.k;
+    if (P.off) { p.position.copy(P.home).addScaledVector(P.off, k); if (P.arc) p.position.y += Math.sin(Math.PI * k) * P.arc; }
+    if (P.rotQ) p.quaternion.slerpQuaternions(P.homeQ, P.rotQ, k);
+    if (P.subs) for (const sb of P.subs) sb.obj.rotation[sb.axis] = sb.base + sb.angle * Math.min(1, k * (sb.speed || 1));
+  }
   function update(dt) {
     for (const p of parts) {
       const P = p.userData.part;
-      if (P.off && Math.abs(P.k - P.target) > 1e-4) {
-        P.k += (P.target - P.k) * Math.min(1, dt * 8);
+      if (Math.abs(P.k - P.target) > 1e-4) {
+        P.k += (P.target - P.k) * Math.min(1, dt * 7);
         if (Math.abs(P.k - P.target) < 0.002) P.k = P.target;
-        p.position.copy(P.home).addScaledVector(P.off, P.k);
-        if (P.fade) { P.mat.opacity = 1 - P.k; p.visible = P.k < 0.98; }
+        pose(p);
       } else if (P.pulseBack && P.target === 1) { P.target = 0; P.pulseBack = false; }
       if (P.rotor && !P.target) P.rotor.rotation.z += dt * 40;
     }
   }
-  function reset() {
-    for (const p of parts) { const P = p.userData.part; P.k = P.target = 0; p.position.copy(P.home); if (P.fade) { P.mat.opacity = 1; p.visible = true; } }
-  }
+  function reset() { for (const p of parts) { const P = p.userData.part; P.k = P.target = 0; pose(p); } }
   return { H, D, group, parts, add, ears, update, reset };
 }
+// Bench positions (device-local metres): the bench spans x ±0.75 around the device.
+const ASIDE = { bezel: [0.5, 0.008, -0.12], lidX: -0.5, heatsink: [[0.5, 0.004, -0.36], [0.5, 0.004, -0.5]] };
 // Simple tub (floor, sides, rear) for models that open up on the bench.
 function tub(b, rearCutH = 0) {
   const M = mats(), { H, D, group } = b;
@@ -198,11 +211,14 @@ function tub(b, rearCutH = 0) {
 }
 function lidPart(b, label = true) {
   const M = mats(), { H, D } = b;
-  const lid = part('Top cover', [0, Math.max(0.2, H + 0.1), -0.06], { kind: 'lid' });
+  const lid = part('Top cover', null, { kind: 'lid', to: [ASIDE.lidX, 0.002, -D / 2] });
   lid.position.set(0, H - 0.00075, -D / 2);
   lid.add(box(W + 0.002, 0.0015, D, M.lid, 0, 0, 0));
-  if (label) lid.add(box(0.11, 0.0004, 0.055, M.label, 0.1, 0.001, D / 2 - 0.16));
-  lid.add(box(0.05, 0.004, 0.02, M.blue, -0.12, 0.002, D / 2 - 0.06));
+  lid.add(box(W + 0.002, 0.012, 0.0015, M.lid, 0, -0.006, -D / 2));
+  if (label) lid.add(box(0.18, 0.0004, 0.13, mats().service || M.label, 0.08, 0.001, D / 2 - 0.3));
+  const latch = new THREE.Group(); latch.position.set(-0.11, 0.001, D / 2 - 0.09);
+  latch.add(box(0.07, 0.004, 0.026, M.blue, 0, 0.002, -0.013)); lid.add(latch);
+  lid.userData.part.subs = [{ obj: latch, axis: 'x', base: 0, angle: -0.9, speed: 3 }];
   return b.add(lid);
 }
 function psuPart(b, i, x, h, extra = 0.24) {
@@ -216,14 +232,36 @@ function psuPart(b, i, x, h, extra = 0.24) {
   p.add(box(0.004, 0.004, 0.002, ledMat(0x37d66b), -0.03, -h / 2 + 0.006, -0.128));
   return b.add(p);
 }
-// Generic click handling shared by most models
+// Generic click handling shared by most models, with the real assembly order:
+// cover → air shroud → heatsinks / memory; refit in reverse.
 function commonClick(P, st, emit) {
-  if (P.kind === 'lid') { P.target = P.target ? 0 : 1; st.lid = !!P.target; emit(st.lid ? 'lid_open' : 'lid_closed'); return st.lid ? 'Cover removed' : 'Cover refitted'; }
-  if (P.kind === 'psu') { P.target = P.target ? 0 : 1; emit('psu'); return P.target ? `${P.name} pulled (redundant supply keeps it running)` : `${P.name} refitted`; }
-  if (P.needsLid && !st.lid) return 'Remove the top cover first';
-  if (P.kind === 'fan') { P.target = P.target ? 0 : 1; emit('fan'); return P.target ? `${P.name} lifted out` : `${P.name} refitted`; }
-  if (P.kind === 'dimm') { P.target = 1; P.pulseBack = true; emit('dimm'); return `${P.name} reseated`; }
+  if (P.kind === 'lid') {
+    if (P.target) {
+      if (st.shroudOff) return 'Refit the air shroud before the cover';
+      if (st.fansOut) return 'Refit all the fans before the cover';
+      if (st.risersOut) return 'Refit the riser before the cover';
+    }
+    P.target = P.target ? 0 : 1; st.lid = !!P.target; emit(st.lid ? 'lid_open' : 'lid_closed');
+    return st.lid ? 'Cover removed and set on the bench' : 'Cover refitted';
+  }
+  if (P.kind === 'psu') { P.target = P.target ? 0 : 1; emit('psu'); return P.target ? `${P.name} pulled (the redundant supply keeps it running)` : `${P.name} refitted`; }
+  const need = P.needs || (P.needsLid ? 'lid' : null);
+  if (need && !st.lid) return 'Remove the top cover first';
+  if (need === 'shroud' && !st.shroudOff) return 'Remove the air shroud first';
+  if (P.kind === 'shroud') {
+    if (P.target && st.heatsinksOut) return 'Refit the heatsinks before the air shroud';
+    P.target = P.target ? 0 : 1; st.shroudOff = !!P.target; emit(st.shroudOff ? 'shroud_off' : 'shroud_on');
+    return st.shroudOff ? 'Air shroud lifted out' : 'Air shroud refitted';
+  }
+  if (P.kind === 'heatsink') {
+    P.target = P.target ? 0 : 1; st.heatsinksOut += P.target ? 1 : -1; emit(P.target ? 'heatsink_off' : 'heatsink_on');
+    return P.target ? `${P.name} unscrewed and set on the bench – CPU exposed` : `${P.name} refitted and screws tightened`;
+  }
+  if (P.kind === 'fan') { P.target = P.target ? 0 : 1; st.fansOut = (st.fansOut || 0) + (P.target ? 1 : -1); emit('fan'); return P.target ? `${P.name} lifted out` : `${P.name} refitted`; }
+  if (P.kind === 'riser') { P.target = P.target ? 0 : 1; st.risersOut = (st.risersOut || 0) + (P.target ? 1 : -1); emit('riser'); return P.target ? `${P.name} lifted out with its card` : `${P.name} refitted`; }
+  if (P.kind === 'dimm') { P.target = 1; P.pulseBack = true; emit('dimm'); return `${P.name}: clips opened, module reseated`; }
   if (P.kind === 'module') { P.target = P.target ? 0 : 1; emit('module'); return P.target ? `${P.name} pulled out` : `${P.name} reinserted`; }
+  if (P.kind === 'infotag') { P.target = P.target ? 0 : 1; emit('infotag'); return P.target ? 'Information tag pulled out (service tag and iDRAC details)' : 'Information tag pushed back'; }
   return null;
 }
 
@@ -239,79 +277,331 @@ function serverLight(info, style) {
   if (info.faultKind === 'drive') group.add(box(0.012, 0.003, 0.002, ledMat(0xffa020), EAR - 0.012, 0.012, 0.006));
   return { ...b, click: () => null, tick() {}, benchDetail: true };
 }
+// ---------- detail textures & materials for the bench server ----------
+const carrierTex = () => canvasTex('carrier', 256, 96, (g, w, h) => {
+  g.fillStyle = '#1c1e22'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#060607';
+  const r = 5.2, dx = r * 1.75, dy = r * 1.52;
+  for (let row = 0; row * dy < h + r; row++) for (let col = 0; col * dx < w * 0.78; col++) {
+    const cx = 8 + col * dx + (row % 2 ? dx / 2 : 0), cy = 6 + row * dy;
+    g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i + Math.PI / 6; g.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); } g.closePath(); g.fill();
+  }
+});
+const hddTex = () => canvasTex('hdd', 256, 320, (g, w, h) => {
+  g.fillStyle = '#c9ced4'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#f4f5f6'; g.fillRect(16, 20, w - 32, h * 0.62);
+  g.fillStyle = '#1c1f24'; g.font = '700 30px system-ui,sans-serif'; g.fillText('8TB', 30, 66);
+  g.font = '600 20px system-ui,sans-serif'; g.fillText('SAS 12Gb/s 7.2K', 30, 98); g.fillText('3.5" HDD', 30, 126);
+  g.font = '15px ui-monospace,monospace'; g.fillText('P/N 0X1Y2Z  S/N ZA1B2C', 30, 158);
+  for (let i = 0; i < 40; i++) g.fillRect(30 + i * 4.6, 176, (i * 7) % 3 + 1, 34);
+  g.strokeStyle = '#9aa0a8'; g.lineWidth = 3; g.beginPath(); g.arc(w / 2, h * 0.84, 34, 0, 7); g.stroke();
+});
+const serviceTex = () => canvasTex('service', 512, 384, (g, w, h) => {
+  g.fillStyle = '#eef0f2'; g.fillRect(0, 0, w, h); g.fillStyle = '#0b5cad'; g.fillRect(0, 0, w, 40);
+  g.fillStyle = '#fff'; g.font = '700 22px system-ui,sans-serif'; g.fillText('SYSTEM INFORMATION', 14, 28);
+  g.strokeStyle = '#3a3f47'; g.lineWidth = 2; g.fillStyle = '#3a3f47'; g.font = '12px system-ui,sans-serif';
+  g.strokeRect(20, 60, 300, 300);
+  const lab = (x, y, ww, hh, t) => { g.strokeRect(x, y, ww, hh); g.fillText(t, x + 4, y + 14); };
+  lab(30, 70, 280, 40, 'DRIVE BACKPLANE'); lab(30, 120, 280, 30, 'FANS 1–6');
+  lab(40, 165, 100, 90, 'CPU 1'); lab(190, 165, 100, 90, 'CPU 2'); lab(30, 265, 120, 85, 'RISER 1 / PSU 1'); lab(170, 265, 130, 85, 'RISER 2 / PSU 2');
+  g.font = '600 14px system-ui,sans-serif'; g.fillText('MEMORY POPULATION', 340, 80);
+  g.font = '12px system-ui,sans-serif'; ['A1 A2 A3 A4 A5 A6', 'A7 A8 A9 A10 A11 A12', 'B1 B2 B3 B4 B5 B6', 'B7 B8 B9 B10 B11 B12'].forEach((t, i) => g.fillText(t, 340, 104 + i * 18));
+  g.font = '600 14px system-ui,sans-serif'; g.fillText('JUMPERS', 340, 200);
+  g.font = '12px system-ui,sans-serif'; g.fillText('PWRD_EN  NVRAM_CLR', 340, 220);
+  g.fillText('Hot-swap: orange', 340, 260); g.fillText('Cold-swap: blue', 340, 278);
+  g.fillStyle = '#f07c1e'; g.fillRect(450, 249, 14, 12); g.fillStyle = '#1f6fd1'; g.fillRect(450, 267, 14, 12);
+});
+const cpuTex = () => canvasTex('cpu', 256, 192, (g, w, h) => {
+  g.fillStyle = '#b9bec6'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8e949c'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
+  g.fillStyle = '#3a3f47'; g.font = '700 26px system-ui,sans-serif'; g.fillText('CPU', 24, 52);
+  g.font = '16px ui-monospace,monospace'; g.fillText('20C 2.1GHz 150W', 24, 82); g.fillText('SRF9X  L123A456', 24, 106);
+});
+const tagTex = () => canvasTex('tag', 256, 256, (g, w, h) => {
+  g.fillStyle = '#f3f4f6'; g.fillRect(0, 0, w, h); g.fillStyle = '#222';
+  g.font = '700 20px system-ui,sans-serif'; g.fillText('Service Tag', 16, 34);
+  g.font = '22px ui-monospace,monospace'; g.fillText('ATU7X2K', 16, 64);
+  g.font = '14px system-ui,sans-serif'; g.fillText('iDRAC: 10.20.4.17', 16, 98); g.fillText('MAC 4C:D9:8F:12:3A:7B', 16, 120);
+  for (let y = 140; y < 236; y += 6) for (let x = 16; x < 112; x += 6) if ((x * 7 + y * 13) % 5 < 2) g.fillRect(x, y, 6, 6);
+});
+let XM = null;
+function xmats() {
+  if (XM) return XM;
+  const std = (o) => new THREE.MeshStandardMaterial(o);
+  const M = mats();
+  M.service = std({ map: serviceTex(), roughness: 0.8 });
+  XM = {
+    carrier: std({ map: carrierTex(), metalness: 0.4, roughness: 0.55 }),
+    hddTop: std({ map: hddTex(), metalness: 0.6, roughness: 0.4 }),
+    hddSide: std({ color: 0xaeb4bb, metalness: 0.8, roughness: 0.35 }),
+    pcb: std({ color: 0x1f5c3a, roughness: 0.65 }),
+    pcbDark: std({ color: 0x143a26, roughness: 0.65 }),
+    plastic: std({ color: 0x131416, roughness: 0.85 }),
+    blueT: std({ color: 0x1f6fd1, roughness: 0.45 }),
+    orangeT: std({ color: 0xf07c1e, roughness: 0.45 }),
+    copper: std({ color: 0xc27a43, metalness: 1, roughness: 0.3 }),
+    fin: std({ color: 0xd2d6db, metalness: 0.85, roughness: 0.32 }),
+    chip: std({ color: 0x0d0e10, roughness: 0.5 }),
+    clip: std({ color: 0xe9ebee, roughness: 0.5 }),
+    conn: std({ color: 0x1d1f23, roughness: 0.6 }),
+    cpu: std({ map: cpuTex(), metalness: 0.7, roughness: 0.35 }),
+    socket: std({ color: 0x2a2d33, metalness: 0.5, roughness: 0.5 }),
+    choke: std({ color: 0x5b6068, metalness: 0.6, roughness: 0.4 }),
+    cap: std({ color: 0x1a1b1e, metalness: 0.4, roughness: 0.4 }),
+    capTop: std({ color: 0xc8ccd2, metalness: 0.9, roughness: 0.3 }),
+    sasCable: std({ color: 0x15171a, roughness: 0.7 }),
+    pwrCable: std({ color: 0x1a1a1a, roughness: 0.7 }),
+    vga: std({ color: 0x1d4ea8, roughness: 0.5 }),
+    serial: std({ color: 0x1f8a7a, roughness: 0.5 }),
+    tag: std({ map: tagTex(), roughness: 0.8 }),
+    shroud: std({ color: 0x0f1012, roughness: 0.9 }),
+    battery: std({ color: 0xc6cbd1, metalness: 0.9, roughness: 0.25 }),
+    vent: M.vent, chassis: M.chassis, silver: M.silver, port: M.port, gold: M.gold,
+  };
+  return XM;
+}
+function inst(geom, mat, mats4) {
+  const im = new THREE.InstancedMesh(geom, mat, mats4.length);
+  mats4.forEach((m, i) => im.setMatrixAt(i, m));
+  return im;
+}
+const T4 = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+function tube(points, r, mat) {
+  const c = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+  return new THREE.Mesh(new THREE.TubeGeometry(c, 48, r, 8, false), mat);
+}
+
+// ---------- high-detail server for the bench (layout of a typical 1U/2U rack server) ----------
 function serverDetailed(info, style, emit) {
-  const M = mats(), b = base(info), { H, D, group, add } = b;
+  const M = mats(), X = xmats(), b = base(info), { H, D, group, add } = b;
+  const twoU = info.height_u >= 2;
   const failedBay = info.faultKind === 'drive' ? info.faultArg : -1;
-  tub(b, 0.046);
+  const st = { bezel: true, lid: false, shroudOff: false, heatsinksOut: 0, fansOut: 0, risersOut: 0 };
+  const psuH = twoU ? 0.04 : 0.036;
+
+  // chassis: floor, sides (with blue rail touch points), rear wall with PSU openings
+  group.add(box(W, 0.0015, D, X.chassis, 0, 0.00075, -D / 2));
+  for (const s of [-1, 1]) {
+    group.add(box(0.0015, H - 0.002, D, X.chassis, s * W / 2, H / 2, -D / 2));
+    group.add(box(0.002, 0.012, 0.05, X.blueT, s * (W / 2 + 0.001), H * 0.5, -0.3));
+  }
+  group.add(box(W, H - psuH - 0.004, 0.0015, X.vent, 0, psuH + 0.004 + (H - psuH - 0.004) / 2, -D));
+  group.add(box(0.25, psuH + 0.004, 0.0015, X.chassis, 0, (psuH + 0.004) / 2, -D));
+
+  // ---- front control panels
   b.ears();
-  group.add(box(0.004, 0.004, 0.002, ledMat(0x3d9bff), -EAR + 0.012, H - 0.01, 0.005));
-  group.add(cyl(0.0045, 0.004, ledMat(0x37d66b), EAR - 0.012, H - 0.012, 0.005));
-  let sysLed = box(0.012, 0.003, 0.002, ledMat(failedBay >= 0 ? 0xffa020 : 0x3d9bff), EAR - 0.012, 0.012, 0.005); group.add(sysLed);
-  group.add(box(W - 0.004, H - 0.006, 0.004, M.board, 0, H / 2, -0.152));
-  // drives: 4 across, 3 rows in 2U, 1 row in 1U
-  const rows = info.height_u >= 2 ? 3 : 1, cw = 0.1016, rh = (H - 0.008) / rows;
+  const lx = -EAR + 0.012, rx = EAR - 0.012;
+  [0x37d66b, 0x37d66b, 0x37d66b, failedBay >= 0 ? 0xffa020 : 0x37d66b].forEach((c, i) =>
+    group.add(box(0.005, 0.0035, 0.002, ledMat(c), lx, H - 0.01 - i * 0.0065, 0.005)));
+  group.add(cyl(0.0035, 0.003, X.plastic, lx, 0.012, 0.005));
+  const sysLed = box(0.012, 0.003, 0.002, ledMat(failedBay >= 0 ? 0xffa020 : 0x3d9bff), lx, 0.006, 0.005); group.add(sysLed);
+  group.add(cyl(0.0055, 0.004, X.plastic, rx, H - 0.012, 0.005));
+  group.add(cyl(0.0042, 0.005, ledMat(0x37d66b), rx, H - 0.012, 0.006));
+  group.add(box(0.013, 0.006, 0.004, X.port, rx, H * 0.45, 0.004));
+  if (twoU) group.add(box(0.016, 0.008, 0.004, X.vga, rx, 0.016, 0.004));
+  group.add(box(0.008, 0.004, 0.004, X.port, rx, twoU ? 0.03 : 0.008, 0.004));
+  // pull-out information tag (service tag, iDRAC details)
+  const tag = part('Information tag', [0, 0, 0.075], { kind: 'infotag' });
+  tag.position.set(-0.2062 + 0.012, 0.0022, -0.04);
+  tag.add(box(0.024, 0.0012, 0.08, X.clip, 0, 0, 0));
+  tag.add(box(0.024, 0.0004, 0.06, X.tag, 0, 0.0009, -0.005));
+  tag.add(box(0.024, 0.004, 0.002, X.blueT, 0, 0.0015, 0.04));
+  add(tag);
+
+  // ---- hot-swap drive carriers
+  const rows = twoU ? 3 : 1, cw = 0.1016, rh = (H - 0.008) / rows;
+  const hddMats = [X.hddSide, X.hddSide, X.hddTop, X.pcbDark, X.hddSide, X.hddSide];
   for (let r = 0; r < rows; r++) for (let c = 0; c < 4; c++) {
     const bay = r * 4 + c, failed = bay === failedBay;
     const p = part('Drive bay ' + bay, [0, 0, 0.12], { kind: 'drive', bay, failed, replaced: false });
     p.position.set(-2 * cw + cw * (c + 0.5), 0.004 + rh * (r + 0.5), 0);
-    p.add(box(cw - 0.002, rh - 0.002, 0.004, M.grille, 0, 0, -0.002));
-    p.add(box(cw - 0.03, 0.004, 0.006, M.silver, -0.006, -rh / 2 + 0.005, 0.002));
-    p.add(box(0.098, rh - 0.004, 0.145, M.disk, 0, 0, -0.077));
-    const led = box(0.004, 0.003, 0.002, ledMat(failed ? 0xffa020 : 0x37d66b), cw / 2 - 0.01, rh / 2 - 0.004, 0.001);
+    p.add(box(cw - 0.003, rh - 0.002, 0.003, X.carrier, 0, 0, -0.0015));
+    const hinge = new THREE.Group(); hinge.position.set(-cw / 2 + 0.006, -rh * 0.22, 0.003);
+    hinge.add(box(cw - 0.034, Math.max(0.006, rh * 0.3), 0.005, X.plastic, (cw - 0.034) / 2 + 0.002, 0, 0.001));
+    p.add(hinge);
+    p.add(box(0.012, Math.max(0.005, rh * 0.3), 0.004, X.orangeT, cw / 2 - 0.013, -rh * 0.22, 0.003));
+    p.add(box(0.0025, 0.0025, 0.002, ledMat(0x37d66b), cw / 2 - 0.006, rh / 2 - 0.004, 0.001));
+    const led = box(0.0025, 0.0025, 0.002, ledMat(failed ? 0xffa020 : 0x37d66b), cw / 2 - 0.0105, rh / 2 - 0.004, 0.001);
     p.add(led); p.userData.part.led = led;
+    for (const s of [-1, 1]) p.add(box(0.003, rh - 0.006, 0.148, X.silver, s * (cw / 2 - 0.004), 0, -0.077));
+    const hdd = new THREE.Mesh(new THREE.BoxGeometry(0.0915, Math.min(0.0254, rh - 0.005), 0.146), hddMats);
+    hdd.position.set(0, 0, -0.078); p.add(hdd);
+    p.add(box(0.03, 0.006, 0.004, X.conn, 0.02, -0.004, -0.153));
+    p.userData.part.subs = [{ obj: hinge, axis: 'y', base: 0, angle: 1.15, speed: 2.5 }];
     add(p);
   }
-  const bezel = part('Front bezel', [0, 0, 0.22], { kind: 'bezel', fade: true });
-  bezel.position.set(0, H / 2, 0.014);
-  const bm = new THREE.MeshStandardMaterial({ map: bezelTex(style, 0.41 / (H - 0.006)), metalness: 0.3, roughness: 0.5, transparent: true });
-  bezel.add(box(0.41, H - 0.006, 0.012, bm, 0, 0, 0)); bezel.userData.part.mat = bm; add(bezel);
-  group.add(box(W - 0.006, 0.002, D - 0.2, M.board, 0, 0.003, -0.17 - (D - 0.2) / 2));
-  // fans
-  const fh = Math.min(0.068, H - 0.012);
-  for (let i = 0; i < 6; i++) {
-    const p = part('Fan ' + (i + 1), [0, 0.12, 0], { kind: 'fan', needsLid: true });
-    p.position.set(-0.18 + i * 0.072, 0.004 + fh / 2, -0.21);
-    p.add(box(0.066, fh, 0.038, M.fan, 0, 0, 0));
-    const rotor = new THREE.Group();
-    for (let k = 0; k < 7; k++) { const arm = new THREE.Group(); const bl = box(fh * 0.38, 0.008, 0.002, M.blade, fh * 0.19, 0, 0); bl.rotation.x = 0.5; arm.add(bl); arm.rotation.z = k / 7 * Math.PI * 2; rotor.add(arm); }
-    rotor.position.z = 0.02; p.add(rotor); p.userData.part.rotor = rotor;
-    p.add(box(0.02, 0.006, 0.01, M.orange, 0, fh / 2 + 0.003, 0));
-    add(p);
-  }
-  // CPUs + DIMMs
-  const hsH = Math.min(0.05, H - 0.016), dH = Math.min(0.031, H - 0.012), cz = -0.21 - 0.15;
-  [-0.1, 0.1].forEach((cx, ci) => {
-    const hs = new THREE.Group(); hs.position.set(cx, 0.004, cz);
-    hs.add(box(0.09, 0.006, 0.1, M.alu, 0, 0.003, 0));
-    for (let f = 0; f < 16; f++) hs.add(box(0.0012, hsH, 0.1, M.alu, -0.042 + f * 0.0056, 0.006 + hsH / 2, 0));
-    group.add(hs);
+  // ---- drive backplane with connectors
+  group.add(box(W - 0.006, H - 0.006, 0.003, X.pcb, 0, H / 2, -0.158));
+  for (let r = 0; r < rows; r++) for (let c = 0; c < 4; c++) group.add(box(0.03, 0.006, 0.004, X.conn, -2 * cw + cw * (c + 0.5) + 0.02, 0.004 + rh * (r + 0.5) - 0.004, -0.155));
+  for (const s of [-1, 1]) group.add(box(0.03, 0.01, 0.012, X.conn, s * 0.08, 0.02, -0.166));
+  group.add(box(0.025, 0.012, 0.012, X.conn, 0.16, 0.02, -0.166));
+
+  // ---- system board
+  group.add(box(W - 0.008, 0.0016, D - 0.18, M.board, 0, 0.0025, -0.17 - (D - 0.18) / 2));
+  const cz = -0.36, cpuX = [-0.1, 0.1];
+  // SAS cables from backplane to the RAID controller, power cable to the backplane
+  for (const s of [-1, 1]) group.add(tube([[s * 0.08, 0.02, -0.172], [s * 0.19, 0.01, -0.2], [s * 0.205, 0.007, -0.32], [s * 0.2, 0.007, -0.47], [s * 0.04, 0.03, -0.53]], 0.0028, X.sasCable));
+  group.add(tube([[0.16, 0.02, -0.172], [0.21, 0.012, -0.22], [0.212, 0.012, -0.45], [0.12, 0.012, -0.5]], 0.0035, X.pwrCable));
+  // power regulation (chokes and capacitors) and memory slots per CPU
+  const chokes = [], caps = [], capTops = [];
+  cpuX.forEach(cx => {
+    for (let i = 0; i < 8; i++) chokes.push(T4(cx - 0.035 + i * 0.01, 0.0075, cz - 0.07));
+    for (let i = 0; i < 10; i++) { caps.push(T4(cx - 0.04 + i * 0.009, 0.008, cz - 0.085)); capTops.push(T4(cx - 0.04 + i * 0.009, 0.0127, cz - 0.085)); }
+  });
+  group.add(inst(new THREE.BoxGeometry(0.008, 0.008, 0.008), X.choke, chokes));
+  const capG = new THREE.CylinderGeometry(0.0032, 0.0032, 0.009, 12);
+  group.add(inst(capG, X.cap, caps));
+  group.add(inst(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0006, 12), X.capTop, capTops));
+  // chipset heatsink, CMOS battery, jumpers
+  const pch = new THREE.Group(); pch.position.set(-0.02, 0.0033, -0.48);
+  pch.add(box(0.035, 0.002, 0.035, X.fin, 0, 0.001, 0));
+  for (let f = 0; f < 9; f++) pch.add(box(0.0008, 0.009, 0.035, X.fin, -0.016 + f * 0.004, 0.0065, 0));
+  group.add(pch);
+  { const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.0102, 0.0102, 0.0032, 24), X.battery); cb.position.set(0.07, 0.005, -0.48); group.add(cb); }
+  for (let i = 0; i < 3; i++) group.add(box(0.0025, 0.005, 0.005, X.conn, 0.1 + i * 0.004, 0.006, -0.47));
+
+  // ---- CPUs, sockets, heatsinks (heat pipes, fins, captive screws)
+  const hsH = Math.max(0.018, H - 0.024);
+  cpuX.forEach((cx, ci) => {
+    group.add(box(0.092, 0.003, 0.1, X.socket, cx, 0.0045, cz));
+    group.add(box(0.0765, 0.004, 0.056, X.cpu, cx, 0.008, cz));
+    const hs = part(`CPU ${ci + 1} heatsink`, null, { kind: 'heatsink', needs: 'shroud', to: ASIDE.heatsink[ci] });
+    hs.position.set(cx, 0.0105, cz);
+    hs.add(box(0.08, 0.004, 0.09, X.copper, 0, 0.002, 0));
+    const fins = []; for (let f = 0; f < 26; f++) fins.push(T4(-0.039 + f * 0.0031, 0.004 + hsH / 2, 0));
+    hs.add(inst(new THREE.BoxGeometry(0.0006, hsH, 0.088), X.fin, fins));
+    for (let pp = 0; pp < 3; pp++) { const pipe = cyl(0.0028, 0.082, X.copper, 0, 0.0065, -0.025 + pp * 0.025); pipe.rotation.set(0, 0, Math.PI / 2); hs.add(pipe); }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, hsH + 0.006, 12), X.silver);
+      sc.position.set(sx * 0.036, 0.004 + (hsH + 0.006) / 2, sz * 0.041); hs.add(sc);
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.002, 12), X.blueT);
+      head.position.set(sx * 0.036, 0.004 + hsH + 0.007, sz * 0.041); hs.add(head);
+    }
+    add(hs);
+    // memory: 6 slots each side of each CPU, with ejector clips
+    const dH = Math.min(0.031, H - 0.014);
     for (let side = -1; side <= 1; side += 2) for (let i = 0; i < 6; i++) {
-      const p = part(`DIMM ${ci ? 'B' : 'A'}${side < 0 ? i + 1 : i + 7}`, [0, 0.05, 0], { kind: 'dimm', needsLid: true });
-      p.position.set(cx + side * (0.056 + i * 0.0085), 0.004, cz);
-      p.add(box(0.0014, dH, 0.133, M.dimm, 0, dH / 2 + 0.002, 0));
-      p.add(box(0.0016, 0.004, 0.128, M.gold, 0, 0.002, 0));
+      const x = cx + side * (0.056 + i * 0.0085);
+      group.add(box(0.0036, 0.006, 0.138, X.conn, x, 0.0063, cz));
+      const clips = [];
+      for (const ez of [-1, 1]) { const cg = new THREE.Group(); cg.position.set(x, 0.006, cz + ez * 0.069); cg.add(box(0.0036, 0.01, 0.004, X.clip, 0, 0.005, 0)); group.add(cg); clips.push({ obj: cg, axis: 'x', base: 0, angle: ez * 0.5, speed: 4 }); }
+      const name = `DIMM ${ci ? 'B' : 'A'}${side < 0 ? i + 1 : i + 7}`;
+      const p = part(name, [0, 0.05, 0], { kind: 'dimm', needs: 'shroud' });
+      p.position.set(x, 0.0075, cz);
+      p.add(box(0.0012, dH, 0.1335, X.pcb, 0, dH / 2, 0));
+      p.add(box(0.0014, 0.003, 0.128, X.gold, 0, 0.0015, 0));
+      const chips = []; for (const sd of [-1, 1]) for (let k = 0; k < 9; k++) chips.push(T4(sd * 0.0011, dH * 0.55, -0.058 + k * 0.0145));
+      p.add(inst(new THREE.BoxGeometry(0.001, Math.min(0.01, dH * 0.4), 0.011), X.chip, chips));
+      p.userData.part.subs = clips;
       add(p);
     }
   });
-  group.add(box(0.15, H - 0.016, 0.14, M.chassis, -0.02, (H - 0.016) / 2 + 0.004, -D + 0.1));
-  const ph = Math.min(0.04, H - 0.006);
-  psuPart(b, 1, -0.168, ph); psuPart(b, 2, 0.168, ph);
-  for (let i = 0; i < 4; i++) { group.add(box(0.014, 0.012, 0.006, M.port, -0.06 + i * 0.018, 0.012, -D - 0.002)); group.add(box(0.003, 0.002, 0.001, ledMat(i < 2 ? 0x37d66b : 0xffa020), -0.064 + i * 0.018, 0.019, -D - 0.005)); }
-  group.add(box(0.03, 0.01, 0.004, M.blue, 0.04, 0.012, -D - 0.002));
+
+  // ---- fan cage and hot-swap fans
+  const nf = twoU ? 6 : 8, fw = twoU ? 0.066 : 0.048, fh = Math.min(0.066, H - 0.012), fz = -0.212;
+  group.add(box(W - 0.006, 0.003, 0.046, X.chassis, 0, 0.004 + fh + 0.002, fz));
+  for (const s of [-1, 1]) group.add(box(0.012, 0.004, 0.02, X.blueT, s * 0.2, 0.006 + fh + 0.002, fz));
+  for (let i = 0; i < nf; i++) {
+    const p = part('Fan ' + (i + 1), [0, 0.14, 0], { kind: 'fan', needs: 'lid' });
+    p.position.set(-((nf - 1) * (fw + 0.004)) / 2 + i * (fw + 0.004), 0.004 + fh / 2, fz);
+    p.add(box(fw, fh, 0.04, M.fan, 0, 0, 0));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(Math.min(fw, fh) * 0.44, 0.0012, 6, 24), X.silver); ring.position.z = 0.0205; p.add(ring);
+    for (const a of [0, Math.PI / 2]) { const bar = box(Math.min(fw, fh) * 0.86, 0.0012, 0.0012, X.silver, 0, 0, 0.0205); bar.rotation.z = a; p.add(bar); }
+    const rotor = new THREE.Group();
+    for (let k = 0; k < 7; k++) { const arm = new THREE.Group(); const bl = box(Math.min(fw, fh) * 0.38, 0.008, 0.002, M.blade, Math.min(fw, fh) * 0.19, 0, 0); bl.rotation.x = 0.5; arm.add(bl); arm.rotation.z = k / 7 * Math.PI * 2; rotor.add(arm); }
+    rotor.position.z = 0.016; p.add(rotor); p.userData.part.rotor = rotor;
+    p.add(box(0.018, 0.005, 0.012, X.orangeT, 0, fh / 2 + 0.0025, 0));
+    p.add(box(0.014, 0.004, 0.006, X.conn, 0, -fh / 2 + 0.002, -0.022));
+    add(p);
+  }
+
+  // ---- air shroud over CPUs and memory
+  const shH = H - 0.004, shZ = 0.22;
+  const shroud = part('Air shroud', null, { kind: 'shroud', needs: 'lid', to: [ASIDE.lidX, 0.0035, -0.36] });
+  shroud.position.set(0, 0.002, cz);
+  shroud.add(box(0.428, 0.002, shZ, X.shroud, 0, shH - 0.001, 0));
+  for (const s of [-1, 1]) shroud.add(box(0.002, shH - 0.004, shZ, X.shroud, s * 0.213, (shH - 0.004) / 2, 0));
+  shroud.add(box(0.002, shH - 0.004, shZ, X.shroud, 0, (shH - 0.004) / 2, 0));
+  const ramp = box(0.428, 0.002, 0.04, X.shroud, 0, shH - 0.012, shZ / 2 + 0.016); ramp.rotation.x = -0.45; shroud.add(ramp);
+  shroud.add(box(0.07, 0.0004, 0.035, M.label, 0.1, shH + 0.0003, 0.02));
+  for (const s of [-1, 1]) shroud.add(box(0.02, 0.004, 0.012, X.blueT, s * 0.18, shH + 0.002, -shZ / 2 + 0.01));
+  add(shroud);
+
+  // ---- rear: PERC RAID controller, network daughter card, risers with cards
+  const perc = new THREE.Group(); perc.position.set(0, 0.026, -0.56);
+  perc.add(box(0.1, 0.0016, 0.07, X.pcb, 0, 0, 0));
+  perc.add(box(0.035, 0.009, 0.035, X.fin, -0.02, 0.0055, 0.005));
+  for (const s of [-1, 1]) perc.add(box(0.02, 0.006, 0.01, X.conn, s * 0.04, 0.004, 0.03));
+  for (const s of [-1, 1]) for (const z of [-1, 1]) perc.add(cyl(0.002, 0.024, X.silver, s * 0.045, -0.012, z * 0.03).rotateX(Math.PI / 2));
+  group.add(perc);
+  const ndc = new THREE.Group(); ndc.position.set(-0.01, 0.012, -D + 0.05);
+  ndc.add(box(0.11, 0.0016, 0.08, X.pcb, 0, 0, 0));
+  for (let i = 0; i < 4; i++) {
+    ndc.add(box(0.0145, 0.012, 0.02, X.port, -0.04 + i * 0.017, 0.007, -0.031));
+    ndc.add(box(0.003, 0.002, 0.001, ledMat(i < 2 ? 0x37d66b : 0xffa020), -0.044 + i * 0.017, 0.0115, -0.0415));
+  }
+  group.add(ndc);
+  // rear I/O on the centre panel
+  const rz = -D - 0.002;
+  group.add(box(0.0145, 0.012, 0.006, X.port, 0.075, 0.016, rz));
+  group.add(box(0.003, 0.0035, 0.001, X.blueT, 0.075, 0.025, rz - 0.003));
+  for (let i = 0; i < 2; i++) group.add(box(0.013, 0.006, 0.006, X.port, 0.098, 0.012 + i * 0.009, rz));
+  group.add(box(0.03, 0.009, 0.006, X.vga, -0.088, twoU ? 0.034 : 0.026, rz));
+  group.add(box(0.028, 0.009, 0.006, X.serial, -0.088, 0.016, rz));
+  group.add(cyl(0.0045, 0.004, ledMat(0x3d9bff), 0.116, twoU ? 0.036 : 0.03, rz));
+  // PCIe risers with cards (2U: above each PSU)
+  if (twoU) [-0.168, 0.168].forEach((rxp, i) => {
+    const p = part(`Riser ${i + 1}`, [0, 0.16, 0], { kind: 'riser', needs: 'lid' });
+    p.position.set(rxp, psuH + 0.006, -D + 0.12);
+    const rh2 = H - psuH - 0.012;
+    p.add(box(0.088, 0.0015, 0.22, X.chassis, 0, 0, 0));
+    p.add(box(0.0015, rh2, 0.22, X.chassis, i ? 0.043 : -0.043, rh2 / 2, 0));
+    p.add(box(0.07, 0.0016, 0.17, X.pcb, 0, rh2 * 0.55, 0.01));
+    p.add(box(0.03, 0.007, 0.03, X.fin, 0.005, rh2 * 0.55 + 0.0045, 0.03));
+    for (let k = 0; k < 3; k++) p.add(box(0.012, 0.0015, 0.012, X.chip, -0.025, rh2 * 0.55 + 0.0015, -0.03 + k * 0.025));
+    p.add(box(0.08, rh2 - 0.004, 0.0015, X.vent, 0, rh2 / 2, -0.111));
+    for (let k = 0; k < 2; k++) p.add(box(0.014, 0.01, 0.012, X.silver, -0.02 + k * 0.02, rh2 * 0.55, -0.118));
+    p.add(box(0.018, 0.004, 0.02, X.blueT, 0, rh2 + 0.002, 0.08));
+    add(p);
+  });
+
+  // ---- hot-swap power supplies
+  [-0.168, 0.168].forEach((px, i) => {
+    const p = part('PSU ' + (i + 1), [0, 0, -0.24], { kind: 'psu' });
+    p.position.set(px, psuH / 2 + 0.003, -D + 0.12);
+    p.add(box(0.086, psuH, 0.25, X.chassis, 0, 0, 0));
+    p.add(box(0.086, psuH, 0.002, X.vent, 0, 0, -0.1255));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(psuH * 0.38, 0.0012, 6, 24), X.silver); ring.position.set(-0.015, 0, -0.127); p.add(ring);
+    p.add(box(0.006, psuH * 0.8, 0.02, X.chassis, 0.036, 0, -0.135));
+    p.add(box(0.006, psuH * 0.8, 0.02, X.chassis, 0.016, 0, -0.135));
+    p.add(box(0.026, 0.006, 0.006, X.chassis, 0.026, psuH * 0.4, -0.145));
+    p.add(box(0.008, 0.012, 0.01, X.orangeT, 0.026, -psuH * 0.25, -0.131));
+    p.add(box(0.018, 0.012, 0.006, X.port, -0.028, psuH * 0.15, -0.128));
+    p.add(box(0.004, 0.004, 0.002, ledMat(0x37d66b), -0.028, -psuH / 2 + 0.006, -0.128));
+    add(p);
+  });
+
+  // ---- front bezel (set down on the bench when removed) and top cover
+  const bezel = part('Front bezel', null, { kind: 'bezel', to: ASIDE.bezel, rotTo: [-Math.PI / 2, 0, 0] });
+  bezel.position.set(0, H / 2, 0.014);
+  const bm = new THREE.MeshStandardMaterial({ map: bezelTex(style, 0.41 / (H - 0.006)), metalness: 0.3, roughness: 0.5 });
+  bezel.add(box(0.41, H - 0.006, 0.012, bm, 0, 0, 0));
+  bezel.add(box(0.012, 0.008, 0.006, X.silver, 0.19, 0, 0.008));
+  add(bezel);
   lidPart(b);
-  const st = { bezel: true, lid: false };
+
   function click(p) {
     const P = p.userData.part;
-    if (P.kind === 'bezel') { P.target = P.target ? 0 : 1; st.bezel = !P.target; emit(P.target ? 'bezel_off' : 'bezel_on'); return P.target ? 'Bezel removed' : 'Bezel refitted'; }
+    if (P.kind === 'bezel') { P.target = P.target ? 0 : 1; st.bezel = !P.target; emit(P.target ? 'bezel_off' : 'bezel_on'); return P.target ? 'Bezel unlocked, removed and set on the bench' : 'Bezel refitted'; }
     if (P.kind === 'drive') {
       if (st.bezel) return 'Remove the bezel first';
-      if (!P.target) { P.target = 1; emit(P.failed && !P.replaced ? 'drive_out_faulty' : 'drive_out', P.bay); return `Drive ${P.bay} ejected` + (P.failed && !P.replaced ? ' (faulty drive)' : ''); }
+      if (!P.target) { P.target = 1; emit(P.failed && !P.replaced ? 'drive_out_faulty' : 'drive_out', P.bay); return `Release button pressed – drive ${P.bay} ejected` + (P.failed && !P.replaced ? ' (faulty drive)' : ''); }
       if (P.failed && !P.replaced) {
         P.replaced = true; P.led.material = ledMat(0x37d66b); P.target = 0; sysLed.material = ledMat(0x3d9bff);
         emit('drive_replaced', P.bay); return `Replacement drive in bay ${P.bay} – array rebuilding`;
       }
       P.target = 0; emit('drive_in', P.bay); return `Drive ${P.bay} reinserted`;
     }
+    if (P.kind === 'infotag' && st.bezel) return 'Remove the bezel first';
     return commonClick(P, st, emit);
   }
   return { ...b, click, tick() {}, benchDetail: false };
@@ -412,19 +702,17 @@ function ups(info, emit, isPack) {
     add(p); bats.push(p);
   }
   // bezel with display
-  const bezel = part('Front bezel', [0, 0, 0.22], { kind: 'bezel', fade: true });
+  const bezel = part('Front bezel', null, { kind: 'bezel', to: ASIDE.bezel, rotTo: [-Math.PI / 2, 0, 0] });
   bezel.position.set(0, H / 2, 0.016);
-  const bm = new THREE.MeshStandardMaterial({ map: ventTex(), metalness: 0.4, roughness: 0.5, transparent: true });
-  bezel.add(box(0.41, H - 0.004, 0.014, bm, 0, 0, 0)); bezel.userData.part.mat = bm;
+  const bm = new THREE.MeshStandardMaterial({ map: ventTex(), metalness: 0.4, roughness: 0.5 });
+  bezel.add(box(0.41, H - 0.004, 0.014, bm, 0, 0, 0));
   let lcd = null;
   if (!isPack) {
-    const lm = new THREE.MeshStandardMaterial({ map: lcdTex(faulty ? ['REPLACE', 'BATTERY'] : ['ONLINE', 'LOAD 34%'], faulty), emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0.25, transparent: true });
+    const lm = new THREE.MeshStandardMaterial({ map: lcdTex(faulty ? ['REPLACE', 'BATTERY'] : ['ONLINE', 'LOAD 34%'], faulty), emissive: 0xffffff, emissiveIntensity: 0.25 });
     lcd = box(0.07, 0.026, 0.002, lm, 0.12, 0.004, 0.008); bezel.add(lcd);
     bezel.add(cyl(0.004, 0.004, M.silver, 0.17, 0.008, 0.008));
     bezel.add(cyl(0.004, 0.004, M.silver, 0.17, -0.006, 0.008));
-    bezel.userData.part.extraMats = [lm];
-    const label = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.5, transparent: true });
-    bezel.add(box(0.05, 0.008, 0.002, label, -0.15, 0.01, 0.008)); bezel.userData.part.extraMats.push(label);
+    bezel.add(box(0.05, 0.008, 0.002, new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.5 }), -0.15, 0.01, 0.008));
   }
   const led = box(0.006, 0.006, 0.003, ledMat(faulty ? 0xffa020 : 0x37d66b), EAR - 0.012, H - 0.012, 0.005); group.add(led);
   add(bezel);
@@ -432,12 +720,9 @@ function ups(info, emit, isPack) {
   for (let i = 0; i < (isPack ? 1 : 6); i++) group.add(box(0.022, 0.016, 0.006, M.port, -0.15 + i * 0.03, 0.02, -D - 0.002));
   if (!isPack) group.add(box(0.06, 0.02, 0.004, M.face, 0.14, H - 0.02, -D - 0.002));
   const st = { bezel: true };
-  function setBezelOpacity(o) { (bezel.userData.part.extraMats || []).forEach(m => m.opacity = o); }
-  const baseUpdate = b.update;
-  function update(dt) { baseUpdate(dt); setBezelOpacity(bm.opacity); }
   function click(p) {
     const P = p.userData.part;
-    if (P.kind === 'bezel') { P.target = P.target ? 0 : 1; st.bezel = !P.target; emit(P.target ? 'bezel_off' : 'bezel_on'); return P.target ? 'Front bezel removed' : 'Front bezel refitted'; }
+    if (P.kind === 'bezel') { P.target = P.target ? 0 : 1; st.bezel = !P.target; emit(P.target ? 'bezel_off' : 'bezel_on'); return P.target ? 'Front bezel removed and set on the bench' : 'Front bezel refitted'; }
     if (P.kind === 'battery') {
       if (st.bezel) return 'Remove the front bezel first';
       if (!P.target) { P.target = 1; emit(P.failed && !P.replaced ? 'battery_out_faulty' : 'battery_out'); return `${P.name} disconnected and pulled out` + (P.failed && !P.replaced ? ' (failed cartridge)' : ''); }
@@ -450,7 +735,7 @@ function ups(info, emit, isPack) {
     }
     return commonClick(P, st, emit);
   }
-  return { ...b, update, click, tick() {}, benchDetail: false };
+  return { ...b, click, tick() {}, benchDetail: false };
 }
 
 // ---------------------------------------------------------------- blade / storage enclosure
