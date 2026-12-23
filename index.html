@@ -48,7 +48,7 @@ header nav a{text-decoration:none;color:var(--mute)} header nav a:hover{color:va
   <div>
     <h1>Train on real server rooms without touching live kit</h1>
     <p>Each room is rebuilt from a 3D scan into a working model: every server, switch, patch panel and UPS can be opened up on a workbench. Students find faults from tickets and fault lights, then fix them in the right order – on a laptop or in VR.</p>
-    <a class="btn p" id="heroOpen" href="viewer/?room=sligo-pod-1">Open the training room</a>
+    <a class="btn p" id="heroOpen" href="viewer/index.html?room=sligo-pod-1">Open the training room</a>
     <div class="facts" id="facts"></div>
   </div>
   <div class="shot"><img id="heroImg" src="rooms/sligo-pod-1/thumb.jpg" alt="The contained server pod model: two rows of racks with servers, switches and UPS units"></div>
@@ -108,10 +108,10 @@ footer{border-top:1px solid var(--line);padding:22px 0;color:var(--mute);font-si
     const card = r => `<article class="card"><img src="rooms/${esc(r.id)}/${esc(r.thumb || 'thumb.jpg')}" alt="${esc(r.name)}" loading="lazy">
       <div class="b"><div class="c">${esc(r.campus)}</div><h3>${esc(r.name)}</h3><p>${esc(r.description)}</p>
       <div class="chips"><span>${esc(r.racks)} racks</span><span>${esc(r.devices)} devices</span><span>${esc(r.scenarios)} scenarios</span><span>${esc(r.scanner)}</span><span>${esc(r.captured)}</span></div>
-      <div class="act"><a class="btn p" href="viewer/?room=${encodeURIComponent(r.id)}">Open room</a><a class="btn" href="viewer/?room=${encodeURIComponent(r.id)}#scenarios">Scenarios</a></div></div></article>`;
+      <div class="act"><a class="btn p" href="viewer/index.html?room=${encodeURIComponent(r.id)}">Open room</a><a class="btn" href="viewer/index.html?room=${encodeURIComponent(r.id)}#scenarios">Scenarios</a></div></div></article>`;
     document.getElementById('grid').innerHTML = rooms.map(card).join('') +
       `<article class="card add"><h3>Add a server room</h3><p style="margin:8px 0 14px">Scan another room and add it to the portal with its own folder and room.json.</p><a class="btn" href="https://github.com/RaymondMcNally/ATU_Server_Room_Training/blob/main/docs/ADDING_A_ROOM.md">How to add a room</a></article>`;
-    if (rooms[0]) { document.getElementById('heroOpen').href = `viewer/?room=${encodeURIComponent(rooms[0].id)}`; }
+    if (rooms[0]) { document.getElementById('heroOpen').href = `viewer/index.html?room=${encodeURIComponent(rooms[0].id)}`; }
   }).catch(() => { document.getElementById('grid').textContent = 'Could not load the list of rooms.'; });
 }
 </script>
