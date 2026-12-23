@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Galway — Server Rooms, ATU</title>
+<meta name="description" content="Server and comms rooms on the Galway campuses, scanned in 3D and rebuilt as interactive training rooms.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Galway — Server Rooms, ATU">
+<meta property="og:description" content="Server and comms rooms on the Galway campuses, scanned in 3D and rebuilt as interactive training rooms.">
+<link rel="icon" type="image/png" href="../logo.png">
+
+<!-- ==========================================================================
+     GALWAY SERVER ROOMS — campus catalogue + admin (Manage rooms)
+     The ATU Library Design Archive's catalogue page, with server rooms as the assets.
+     Self-contained, static. Host anywhere (GitHub Pages, Netlify, ATU web).
+     A room is a folder in models/galway/ holding room.json and its model and scan files
+     (see docs/ADDING_A_ROOM.md). Each room opens in the shared viewer (../viewer/).
+
+     HOW DATA WORKS
+       - The public gallery loads "projects.json" from beside this page (one entry per room).
+       - The admin (footer link "Manage archive", or add #admin to the URL) lets
+         you add / edit / delete / reorder projects through a form. Changes save
+         in THIS browser as you work.
+       - To publish for everyone: in the admin, hit "Export for upload". It
+         downloads <catalogue>-update.zip holding <catalogue>/projects.json and
+         any new thumbnails as posters/<catalogue>/*.jpg. Unzip it and drag
+         everything inside into the repo's Upload files page (site root).
+       - Thumbnails: screenshot your framed model and drop it in the form. On
+         export/publish it becomes an image file and projects.json just stores
+         its path, so the data file stays small however large the archive gets.
+
+     COLLECTIONS (room types + their order) are set in the config block below.
+     ========================================================================== -->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Inter:wght@400;450;500&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --paper:#F7F7F5; --paper-2:#FFFFFF;
+    --ink:#17191A; --slate:#63696B;
+    --hair:#E3E1DB; --teal:#2E5E5B; --teal-tint:#EAF0EF;
+    --shadow:0 1px 2px rgba(23,25,26,.05); --sheet:1180px;
+  }
+  html[data-theme="dark"]{
+    --paper:#121415; --paper-2:#1A1D1E;
+    --ink:#ECEDEC; --slate:#969B9C;
+    --hair:#2A2E2F; --teal:#66ABA4; --teal-tint:#1B2B29;
+    --shadow:0 1px 2px rgba(0,0,0,.3);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:"Inter",system-ui,sans-serif;font-weight:400;line-height:1.55;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+  a{color:inherit;text-decoration:none}
+  .sheet{max-width:var(--sheet);margin:0 auto;padding:0 28px}
+  body.admin-mode .public{display:none}
+  #admin{display:none}
+  body.admin-mode #admin{display:block}
+
+  /* strip / masthead */
+  .strip{display:flex;justify-content:space-between;align-items:center;padding:22px 0 26px}
+  .logo{display:inline-flex;align-items:center;height:34px}
+  .logo img{height:34px;width:auto;display:block}
+  .logo-mark{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:15px;letter-spacing:.14em;border:1.5px solid var(--ink);padding:6px 11px 5px;border-radius:3px}
+  .theme{appearance:none;background:none;border:1px solid var(--hair);border-radius:999px;width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink);transition:border-color .15s}
+  .theme:hover{border-color:var(--slate)}
+  .theme svg{width:17px;height:17px}
+  .titleblock{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;padding-bottom:20px;border-bottom:1px solid var(--ink)}
+  .institution{font-size:13px;color:var(--slate);line-height:1.45;max-width:24ch}
+  .institution strong{color:var(--ink);font-weight:500}
+  .collection-name{font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:clamp(30px,5.2vw,52px);letter-spacing:-.02em;line-height:1.02;margin:.28em 0 0}
+  .index-meta{font-family:"Space Grotesk",sans-serif;font-size:13px;color:var(--slate);text-align:right;line-height:1.5;white-space:nowrap}
+  .index-meta b{color:var(--ink);font-weight:500}
+  .intro{max-width:60ch;margin:22px 0 0;color:var(--slate);font-size:16.5px;line-height:1.6}
+
+  /* controls */
+  .controls{margin:34px 0 8px}
+  .search{position:relative;max-width:420px;margin-bottom:22px}
+  .search input{width:100%;font-family:inherit;font-size:15.5px;color:var(--ink);background:var(--paper-2);border:1px solid var(--hair);border-radius:6px;padding:12px 40px;transition:border-color .15s}
+  .search input:focus{outline:none;border-color:var(--teal)}
+  .search input::placeholder{color:var(--slate)}
+  .search .ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--slate);pointer-events:none}
+  .search .clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--slate);cursor:pointer;font-size:18px;width:28px;height:28px;border-radius:50%;display:none;line-height:1}
+  .search .clear:hover{color:var(--ink);background:var(--teal-tint)}
+  .search.has-text .clear{display:inline-flex;align-items:center;justify-content:center}
+  .filter-row{display:flex;gap:10px 20px;flex-wrap:wrap;align-items:baseline;margin-bottom:12px}
+  .filter-row .axis{font-size:12.5px;color:var(--slate);min-width:42px}
+  .filter{appearance:none;background:none;border:none;padding:2px 0;cursor:pointer;font-family:inherit;font-size:14.5px;color:var(--slate);border-bottom:2px solid transparent;transition:color .15s,border-color .15s}
+  .filter:hover{color:var(--ink)}
+  .filter[aria-pressed="true"]{color:var(--ink);border-color:var(--teal)}
+  .filter .count{font-size:11.5px;color:var(--slate);margin-left:5px}
+  .status{font-size:13.5px;color:var(--slate);margin:18px 0 0;display:none}
+  .status.on{display:block}
+  .status button{background:none;border:none;color:var(--teal);cursor:pointer;font:inherit;padding:0 0 0 4px;text-decoration:underline}
+
+  /* results / plates */
+  #results{padding:28px 0 40px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:30px 26px}
+  .lead{margin-bottom:44px}
+  .collection{margin-bottom:52px}
+  .collection-head{display:flex;align-items:baseline;gap:12px;margin:0 0 22px;padding-bottom:10px;border-bottom:1px solid var(--hair)}
+  .collection-head h2{font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:20px;letter-spacing:-.01em;margin:0}
+  .collection-head .c-count{font-size:13px;color:var(--slate)}
+  .plate{display:flex;flex-direction:column;text-align:left;background:none;border:none;padding:0;margin:0;cursor:pointer;font-family:inherit;color:inherit}
+  .poster{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;border:1px solid var(--hair);border-radius:3px;background:var(--paper-2);box-shadow:var(--shadow)}
+  .featured .poster{aspect-ratio:21/9}
+  .poster img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s}
+  .plate:hover .poster img{transform:scale(1.02)}
+  .poster::after{content:"";position:absolute;inset:0;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(46,94,91,0);transition:box-shadow .18s;pointer-events:none}
+  .plate:hover .poster::after,.plate:focus-visible .poster::after{box-shadow:inset 0 0 0 2px var(--teal)}
+  .plate:focus-visible{outline:none}
+  .ph{position:absolute;inset:0;display:flex;align-items:flex-end;padding:18px}
+  .ph-title{font-family:"Space Grotesk",sans-serif;font-size:15px;color:rgba(255,255,255,.92);line-height:1.2}
+  .badge{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#fff;background:rgba(23,25,26,.55);backdrop-filter:blur(2px);padding:4px 9px;border-radius:999px;letter-spacing:.02em}
+  .badge .dot{width:5px;height:5px;border-radius:50%;background:#fff}
+  .badge-vr{left:auto;right:12px;background:rgba(46,94,91,.92)}
+  .badge-vr svg{width:14px;height:14px}
+  .caption{padding:14px 2px 0}
+  .plate-title{font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:18px;letter-spacing:-.01em;line-height:1.25;margin:0}
+  .featured .plate-title{font-size:24px}
+  .plate-author{font-size:14.5px;color:var(--ink);margin:3px 0 0}
+  .plate-lead{font-size:14.5px;color:var(--slate);margin:8px 0 0;max-width:52ch}
+  .plate-sub{font-size:13px;color:var(--slate);margin:8px 0 0;display:flex;gap:14px;flex-wrap:wrap}
+  .empty{padding:20px 0 60px;max-width:46ch}
+  .empty h3{font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:20px;margin:0 0 8px}
+  .empty p{margin:0;color:var(--slate)}
+
+  /* viewer modal */
+  .viewer{position:fixed;inset:0;z-index:50;background:#0C0E0F;display:none;flex-direction:column}
+  .viewer.on{display:flex}
+  .viewer-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 20px;color:#E8E8E6;border-bottom:1px solid rgba(255,255,255,.08)}
+  .viewer-bar .v-title{font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:16px;letter-spacing:-.01em}
+  .viewer-bar .v-sub{font-size:13px;color:#8B9092;margin-top:1px}
+  .v-actions{display:flex;gap:10px}
+  .v-btn{appearance:none;background:none;border:1px solid rgba(255,255,255,.18);color:#E8E8E6;border-radius:4px;padding:7px 13px;font-family:inherit;font-size:14px;cursor:pointer;transition:background .15s,border-color .15s;white-space:nowrap}
+  .v-btn:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.32)}
+  .v-btn[aria-pressed="true"]{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.4)}
+  .viewer-body{flex:1;display:flex;min-height:0}
+  .viewer-stage{flex:1;position:relative;min-width:0}
+  .viewer-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0C0E0F}
+  .vr-flag{position:absolute;top:14px;left:14px;z-index:2;display:inline-flex;align-items:center;gap:7px;background:rgba(46,94,91,.94);color:#fff;padding:7px 12px 7px 11px;border-radius:999px;font-size:13px;pointer-events:none;box-shadow:0 2px 12px rgba(0,0,0,.35)}
+  .vr-flag svg{width:16px;height:16px}
+  .v-empty{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:14px;max-width:520px;margin:0 auto;padding:0 28px;color:#C9CCCD}
+  .v-empty h3{font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:22px;color:#F1F2F2;margin:0}
+  .v-empty p{margin:0;font-size:15px;line-height:1.6;color:#9BA0A2}
+  .v-empty code{background:rgba(255,255,255,.08);padding:2px 6px;border-radius:3px;font-size:13px}
+  .v-rail{width:340px;flex-shrink:0;border-left:1px solid rgba(255,255,255,.08);background:#0F1112;color:#D7D9D9;overflow:auto;display:none;padding:26px 24px}
+  .viewer.info-open .v-rail{display:block}
+  .v-rail .r-author{font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:20px;color:#F1F2F2;letter-spacing:-.01em}
+  .v-rail .r-title{font-size:15px;color:#9BA0A2;margin:3px 0 22px}
+  .v-meta{display:grid;grid-template-columns:auto 1fr;gap:9px 18px;font-size:14px;margin-bottom:24px}
+  .v-meta dt{color:#7E8385}.v-meta dd{margin:0;color:#D7D9D9}
+  /* documents */
+  .badge-doc{top:auto;bottom:12px;left:12px;background:rgba(23,25,26,.7)}
+  .r-docs-h{font-size:12.5px;color:#7E8385;margin:0 0 10px;padding-top:18px;border-top:1px solid rgba(255,255,255,.08)}
+  .r-docs{list-style:none;margin:0 0 18px;padding:0;display:flex;flex-direction:column;gap:8px}
+  .r-doc{display:flex;align-items:center;gap:12px;width:100%;text-align:left;appearance:none;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:10px 12px;color:#E8E8E6;font:inherit;font-size:14px;cursor:pointer;text-decoration:none}
+  .r-doc:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.28)}
+  .r-doc svg{flex:none;width:22px;height:22px;color:#8FC5BE}
+  .r-doc span{display:flex;flex-direction:column;min-width:0}
+  .r-doc b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .r-doc small{font-size:12px;color:#8B9092}
+  .doc-reader{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;background:#0C0E0F}
+  .doc-reader.on{display:flex}
+  .doc-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.08);color:#E8E8E6}
+  .doc-bar b{flex:1;font-weight:500;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .doc-bar a.v-btn,a.v-btn{text-decoration:none}
+  .doc-reader iframe{flex:1;width:100%;border:0;background:#525659}
+  .doc-rows{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}
+  .doc-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--hair);border-radius:4px;background:var(--paper-2)}
+  .doc-row input{margin:0}
+  .doc-row small{font-size:12px;color:var(--slate);white-space:nowrap}
+  .doc-row button{appearance:none;border:0;background:none;color:#B23A48;font:inherit;font-size:13px;cursor:pointer;padding:4px}
+  .doc-add{display:flex;gap:8px;flex-wrap:wrap}
+  .doc-add input[type=text]{flex:1;min-width:160px;margin:0}
+  /* prev / next, share, cite */
+  .v-head{display:flex;align-items:center;gap:14px;min-width:0}
+  .v-nav{display:flex;gap:6px}
+  .v-nav .v-btn{padding:7px 11px;font-size:15px;line-height:1}
+  .v-btn:disabled{opacity:.35;cursor:default}
+  .v-pos{font-size:12.5px;color:#8B9092;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .share-pop{position:absolute;right:20px;top:58px;z-index:8;width:min(340px,calc(100vw - 32px));background:#16191A;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:18px;color:#E8E8E6;box-shadow:0 20px 50px rgba(0,0,0,.5);display:none}
+  .share-pop.on{display:block}
+  .share-pop h4{margin:0 0 10px;font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:15px}
+  .share-row{display:flex;gap:8px}
+  .share-row input{flex:1;min-width:0;background:#0C0E0F;border:1px solid rgba(255,255,255,.16);color:#D7D9D9;border-radius:4px;padding:7px 9px;font:inherit;font-size:13px}
+  .share-qr{margin:14px 0 10px;background:#fff;border-radius:6px;padding:12px;display:grid;place-items:center;min-height:120px;color:#63696B;font-size:13px}
+  .share-qr img{width:180px;height:180px;image-rendering:pixelated;display:block}
+  .share-acts{display:flex;gap:8px;flex-wrap:wrap}
+  .share-note{font-size:12px;color:#8B9092;margin:10px 0 0}
+  .r-cite-h{font-size:12.5px;color:#7E8385;margin:0 0 8px;padding-top:18px;border-top:1px solid rgba(255,255,255,.08);display:flex;justify-content:space-between;align-items:center}
+  .r-cite-h button{appearance:none;background:none;border:1px solid rgba(255,255,255,.18);color:#D7D9D9;border-radius:4px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer}
+  .r-cite{font-size:13.5px;line-height:1.6;color:#C9CCCD;margin:0 0 18px;word-break:break-word}
+  .r-cite i{font-style:italic}
+  @media (max-width:760px){ .v-actions{gap:6px} .v-btn{padding:6px 9px;font-size:13px} .v-pos{display:none} .viewer-bar{flex-wrap:wrap} }
+  .r-notes-h{font-size:12.5px;color:#7E8385;margin:0 0 8px;padding-top:18px;border-top:1px solid rgba(255,255,255,.08)}
+  .r-notes{font-size:14.5px;line-height:1.62;color:#C9CCCD;margin:0;white-space:pre-wrap}
+  .r-notes.empty-note{color:#6C7173;font-style:italic}
+
+  footer{border-top:1px solid var(--hair);padding:26px 0 46px;color:var(--slate);font-size:13.5px}
+  footer .sheet{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+  .manage-link{background:none;border:none;color:var(--slate);cursor:pointer;font:inherit;text-decoration:underline;text-underline-offset:3px}
+  .manage-link:hover{color:var(--ink)}
+
+  /* ---------- ADMIN ---------- */
+  .admin-bar{position:sticky;top:0;z-index:5;background:var(--paper);display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 28px;border-bottom:1px solid var(--hair)}
+  .admin-title{font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:18px}
+  .admin-bar-actions{display:flex;gap:9px;flex-wrap:wrap}
+  .abtn{appearance:none;font-family:inherit;font-size:14px;border-radius:5px;padding:8px 14px;cursor:pointer;border:1px solid var(--hair);background:var(--paper-2);color:var(--ink);transition:border-color .15s,background .15s}
+  .abtn:hover{border-color:var(--slate)}
+  .abtn.accent{background:var(--teal);border-color:var(--teal);color:#fff}
+  .abtn.accent:hover{filter:brightness(1.06)}
+  .abtn.ghost{background:none}
+  .abtn.danger{color:#B23A48;border-color:transparent}
+  .abtn.danger:hover{border-color:#B23A48;background:transparent}
+  .admin-wrap{padding-top:26px;padding-bottom:70px}
+  .admin-note{font-size:14px;color:var(--slate);background:var(--teal-tint);border-radius:8px;padding:13px 16px;margin:0 0 26px;line-height:1.55}
+  .admin-note b{color:var(--ink)}
+  .gh-panel{display:none;border:1px solid var(--hair);border-radius:10px;padding:20px;margin:0 0 24px;background:var(--paper-2)}
+  .gh-panel.on{display:block}
+  .gh-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:640px){.gh-grid{grid-template-columns:1fr}}
+  .gh-panel label{display:block;font-size:13px;color:var(--slate);margin:0 0 6px}
+  .gh-panel input{width:100%;font-family:inherit;font-size:14.5px;color:var(--ink);background:var(--paper);border:1px solid var(--hair);border-radius:6px;padding:9px 11px}
+  .gh-panel input:focus{outline:none;border-color:var(--teal)}
+  .pub-status{font-size:13.5px;margin:0 0 22px;min-height:1.1em}
+  .pub-status.ok{color:var(--teal)} .pub-status.err{color:#B23A48} .pub-status.busy{color:var(--slate)}
+  .admin-cols{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:44px;align-items:start}
+  @media (max-width:900px){.admin-cols{grid-template-columns:1fr;gap:40px}}
+
+  .form label{display:block;font-size:13px;color:var(--slate);margin:0 0 6px}
+  .field{margin-bottom:18px}
+  .field.row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .form input[type=text],.form input[type=url],.form textarea,.form select{
+    width:100%;font-family:inherit;font-size:15px;color:var(--ink);background:var(--paper-2);
+    border:1px solid var(--hair);border-radius:6px;padding:10px 12px;transition:border-color .15s}
+  .form input:focus,.form textarea:focus,.form select:focus{outline:none;border-color:var(--teal)}
+  .form textarea{resize:vertical;min-height:84px;line-height:1.5}
+  .req{color:#B23A48}
+  .intro-opts{display:none;margin-top:4px;padding:2px 0 0 25px}
+  .intro-opts.on{display:block}
+  .rintro{font-size:11.5px;color:var(--teal);margin-left:6px;white-space:nowrap}
+  .hint{font-size:12.5px;color:var(--slate);margin:6px 0 0;line-height:1.5}
+  .check{display:flex;align-items:center;gap:9px;font-size:14.5px;color:var(--ink);cursor:pointer}
+  .check input{width:16px;height:16px;accent-color:var(--teal)}
+
+  .preview-embed{margin-top:10px;border:1px solid var(--hair);border-radius:8px;overflow:hidden;background:#0C0E0F;display:none}
+  .preview-embed.on{display:block}
+  .preview-embed iframe{width:100%;height:230px;border:0;display:block}
+  .preview-embed .cap{font-size:12.5px;color:#9BA0A2;padding:8px 12px;background:#0F1112}
+
+  .drop{border:1.5px dashed var(--hair);border-radius:8px;padding:18px;text-align:center;cursor:pointer;color:var(--slate);font-size:14px;transition:border-color .15s,background .15s;background:var(--paper-2)}
+  .drop:hover,.drop.over{border-color:var(--teal);background:var(--teal-tint)}
+  .thumb-prev{position:relative;margin-top:12px;display:none}
+  .thumb-prev.on{display:block}
+  .thumb-prev img{width:100%;max-width:280px;aspect-ratio:4/3;object-fit:cover;border-radius:6px;border:1px solid var(--hair);display:block}
+  .thumb-prev .rm{position:absolute;top:8px;left:calc(min(280px,100%) - 34px);background:rgba(23,25,26,.7);color:#fff;border:none;border-radius:50%;width:26px;height:26px;cursor:pointer;font-size:15px}
+  .form-actions{display:flex;gap:10px;margin-top:8px}
+
+  .admin-list-head{display:flex;align-items:baseline;gap:10px;margin-bottom:16px}
+  .admin-list-head h3{font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:18px;margin:0}
+  .admin-list-head span{font-size:13px;color:var(--slate)}
+  .row{display:flex;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--hair)}
+  .row .rthumb{width:66px;height:50px;border-radius:4px;object-fit:cover;border:1px solid var(--hair);flex-shrink:0;background:var(--paper-2)}
+  .row .rmeta{flex:1;min-width:0}
+  .row .rname{font-size:14.5px;font-weight:450;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .rsub{font-size:12.5px;color:var(--slate);margin-top:2px}
+  .row .rstar{color:var(--teal);font-size:12px}
+  .row .racts{display:flex;gap:4px;flex-shrink:0}
+  .iconbtn{background:none;border:1px solid transparent;border-radius:5px;width:30px;height:30px;cursor:pointer;color:var(--slate);font-size:14px;display:inline-flex;align-items:center;justify-content:center}
+  .iconbtn:hover{border-color:var(--hair);color:var(--ink)}
+  .iconbtn:disabled{opacity:.3;cursor:default}
+  .list-empty{color:var(--slate);font-size:14px;padding:22px 0}
+
+  @media (max-width:760px){.viewer-body{flex-direction:column}.v-rail{width:auto;max-height:48%;border-left:none;border-top:1px solid rgba(255,255,255,.08)}}
+  @media (max-width:640px){.strip{padding:16px 0 18px}.grid{gap:26px 18px}.index-meta{text-align:left}.field.row2{grid-template-columns:1fr}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}.plate:hover .poster img{transform:none}}
+
+.r-scen{list-style:none;margin:0 0 18px;padding:0;display:flex;flex-direction:column;gap:8px}
+.r-scen button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;appearance:none;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:10px 12px;color:#E8E8E6;font:inherit;font-size:14px;cursor:pointer}
+.r-scen button:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.28)}
+.r-scen button[aria-pressed="true"]{border-color:#8FC5BE;background:rgba(143,197,190,.12)}
+.r-scen small{font-size:12px;color:#8B9092;white-space:nowrap}
+.scen-checks{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-top:6px}
+@media(max-width:640px){.scen-checks{grid-template-columns:1fr}}
+.proposals-link{margin:14px 0 0;padding:12px 16px;border-left:3px solid var(--teal);background:var(--teal-tint)}
+.proposals-link a{font-weight:600;color:var(--teal);text-decoration:none}
+.proposals-link a:hover{text-decoration:underline}
+.proposals-link small{color:inherit;opacity:.75}
+</style>
+</head>
+<body>
+
+<!-- ===================== PUBLIC ===================== -->
+<div class="public">
+  <div class="sheet">
+    <div class="strip">
+      <a class="logo" href="../index.html" aria-label="Server Rooms — home"><img id="logo-img" src="../logo.png" alt="ATU Sligo"></a>
+      <button class="theme" id="theme-btn" aria-label="Switch colour theme"></button>
+    </div>
+  </div>
+
+  <header id="top">
+    <div class="sheet">
+      <div class="titleblock">
+        <div>
+          <p class="institution"><a href="../index.html" style="color:var(--teal)">← Server Rooms</a><br>Atlantic Technological University · Computing</p>
+          <h1 class="collection-name" id="collection-name">Galway</h1>
+        </div>
+        <p class="index-meta">Campus 03<br><b id="count-label">0</b> <span id="count-word">rooms</span></p>
+      </div>
+      <p class="intro" id="intro"></p>
+      <p class="proposals-link" id="scenarios-link"><a href="../scenarios/index.html">Training scenarios <span aria-hidden="true">→</span></a><br><small>Fault-finding exercises that run in any room: find the failed disk, power supply, fan or link from the ticket and the fault lights, then fix it in the right order.</small></p>
+
+      <div class="controls">
+        <div class="search" id="search">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input id="q" type="search" placeholder="Search by room, location, type or year" aria-label="Search rooms" autocomplete="off">
+          <button class="clear" id="q-clear" aria-label="Clear search">&times;</button>
+        </div>
+        <div class="filter-row" id="type-filters"><span class="axis">Type</span></div>
+        <div class="filter-row" id="year-filters"><span class="axis">Year</span></div>
+        <div class="filter-row" id="vr-filter-row"><span class="axis">View</span><button type="button" class="filter" id="vr-filter" aria-pressed="false">VR / AR ready<span class="count" id="vr-count"></span></button></div>
+        <p class="status" id="status"></p>
+      </div>
+    </div>
+  </header>
+
+  <main class="sheet"><div id="results"></div></main>
+
+  <footer>
+    <div class="sheet">
+      <span id="footer-left"></span>
+      <span><a class="manage-link" href="../scenarios/index.html">Scenarios</a> &nbsp;·&nbsp; <button class="manage-link" id="manage-link">Manage rooms</button></span>
+    </div>
+  </footer>
+</div>
+
+<!-- ===================== ADMIN ===================== -->
+<section id="admin">
+  <div class="admin-bar">
+    <div class="admin-title">Manage rooms</div>
+    <div class="admin-bar-actions">
+      <button class="abtn accent" id="publish-btn">Publish live</button>
+      <button class="abtn ghost" id="gh-setup-btn">Publish setup</button>
+      <button class="abtn ghost" id="export-btn">Export for upload</button>
+      <button class="abtn ghost" id="import-btn">Import…</button>
+      <input id="import-file" type="file" accept="application/json" hidden>
+      <button class="abtn ghost" id="pull-btn">Reload published</button>
+      <button class="abtn" id="exit-admin">View site</button>
+    </div>
+  </div>
+  <div class="admin-wrap sheet">
+    <p class="admin-note">Changes save in <b>this browser</b> as you work. To update the live site for everyone, either <b>Publish live</b> (commits to your repo) or <b>Export for upload</b>, which downloads a zip holding <code>projects.json</code> and any new thumbnails. Unzip it and drag everything inside into your repo’s Upload files page.</p>
+    <div id="gh-panel" class="gh-panel">
+      <div class="gh-grid">
+        <div><label>GitHub owner</label><input type="text" id="gh-owner" placeholder="e.g. RaymondMcNally"></div>
+        <div><label>Repository</label><input type="text" id="gh-repo" placeholder="e.g. ATU_Server_Room_Training"></div>
+        <div><label>Branch</label><input type="text" id="gh-branch" placeholder="main"></div>
+        <div><label>File path in repo</label><input type="text" id="gh-path" placeholder="galway/projects.json"></div>
+      </div>
+      <div style="margin-top:14px"><label>Access token — fine-grained, Contents: read &amp; write on this repo</label><input type="password" id="gh-token" placeholder="github_pat_…"></div>
+      <p class="hint">Stored only in this browser, never written into the site files. Scope the token to just this repository and use it only on a trusted machine.</p>
+      <div class="form-actions"><button type="button" class="abtn accent" id="gh-save">Save settings</button><button type="button" class="abtn ghost" id="gh-close">Close</button></div>
+    </div>
+    <p class="pub-status" id="pub-status"></p>
+    <div class="admin-cols">
+
+      <form class="form" id="proj-form" autocomplete="off">
+        <div class="field row2">
+          <div><label>Room name <span class="req">*</span></label><input type="text" id="f-title" required placeholder="e.g. Server room – contained pod"></div>
+          <div><label>Department / owner <span class="req">*</span></label><input type="text" id="f-author" required placeholder="e.g. Department of Computing"></div>
+        </div>
+        <div class="field row2">
+          <div><label>Room type</label><input type="text" id="f-type" list="type-options" placeholder="e.g. Contained pod"><datalist id="type-options"></datalist></div>
+          <div><label>Year captured</label><input type="text" id="f-year" placeholder="e.g. 2026"></div>
+        </div>
+        <div class="field"><label>Location</label><input type="text" id="f-studio" placeholder="e.g. Block B, ground floor"></div>
+
+        <div class="field">
+          <label>Room folder <span class="req">*</span></label>
+          <input type="text" id="f-viewer" placeholder="e.g. sligo-pod-1">
+          <p class="hint">The folder in this campus's <code>models/galway/</code> folder that holds the room's <code>room.json</code>, model and scan files (made with the tools in <code>tools/</code>, see <code>docs/ADDING_A_ROOM.md</code>). Upload the folder to the repo first, then type its name here. The room loads below so you can frame a thumbnail.</p>
+          <p class="hint" id="room-check"></p>
+          <div class="preview-embed" id="preview-embed">
+            <iframe id="preview-frame" allow="fullscreen; xr-spatial-tracking" title="Room preview"></iframe>
+            <div class="cap">Frame your best view, take a screenshot, and drop it in the thumbnail below.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Thumbnail</label>
+          <div class="drop" id="drop">Drop a screenshot here, or click to choose an image</div>
+          <input type="file" id="f-thumb-file" accept="image/*" hidden>
+          <input type="text" id="f-thumb-url" placeholder="…or type an image filename already in the posters folder, e.g. name.jpg" style="margin-top:10px">
+          <p class="hint">Leave empty and a placeholder plate (colour-coded by type) is drawn automatically.</p>
+          <div class="thumb-prev" id="thumb-prev"><img id="thumb-img" alt=""><button type="button" class="rm" id="thumb-rm" aria-label="Remove thumbnail">&times;</button></div>
+        </div>
+
+        <div class="field"><label>Caption <span style="color:var(--slate)">(lead plate only)</span></label><input type="text" id="f-caption"></div>
+        <div class="field row2">
+          <div><label>Racks</label><input type="text" id="f-scale" placeholder="filled in from the room"></div>
+          <div><label>Devices</label><input type="text" id="f-size" placeholder="filled in from the room"></div>
+        </div>
+        <div class="field"><label>Equipment</label><input type="text" id="f-materials" placeholder="e.g. Dell EMC servers, Cisco switches, APC UPS"></div>
+        <div class="field row2">
+          <div><label>Captured</label><input type="text" id="f-captured" placeholder="e.g. December 2026"></div>
+          <div><label>Scanner</label><input type="text" id="f-method" placeholder="e.g. XGRIDS PortalCam"></div>
+        </div>
+        <div class="field">
+          <label>Scenarios in this room</label>
+          <div class="scen-checks" id="scen-checks"></div>
+          <p class="hint">Ticked scenarios are listed with the room and can be started from its viewer. A scenario needs the right equipment in the room: servers for disks, power supplies, fans and memory; a UPS; switches and patch panels for the network ones.</p>
+        </div>
+        <div class="field"><label>About this room (public)</label><textarea id="f-notes" placeholder="Shown publicly in the viewer's Notes panel: what the room is for, what students can practise here."></textarea></div>
+        <div class="field" id="doc-field">
+          <label>Documents</label>
+          <p class="hint" style="margin-top:0">Rack elevations, cabling schedules, safety rules for the room, lab sheets. Each appears as a button in the viewer's Notes panel.</p>
+          <div class="doc-rows" id="doc-rows"></div>
+          <div class="doc-add">
+            <input type="text" id="doc-label" placeholder="Label, e.g. Rack elevations, Room safety rules, Lab sheet 1">
+            <button type="button" class="abtn ghost" id="doc-file-btn">Add PDF&hellip;</button>
+            <button type="button" class="abtn ghost" id="doc-link-btn">Add link&hellip;</button>
+            <input type="file" id="doc-file" accept="application/pdf,.pdf" hidden>
+          </div>
+          <p class="hint" id="doc-hint">PDFs up to 25 MB are uploaded with the project when you publish or export. For larger files, add a link instead (OneDrive, SharePoint or the library repository).</p>
+          <label class="check" style="margin-top:12px"><input type="checkbox" id="f-docconsent"> Cleared to publish these documents (no passwords, IP addresses or other security details)</label>
+          <p class="hint">Documents stay hidden on the public pages until this is ticked.</p>
+        </div>
+        <input type="checkbox" id="f-consent" checked hidden>
+        <div class="field"><label class="check"><input type="checkbox" id="f-xr"> Tested in VR / AR</label><p class="hint" id="xr-hint">Adds a VR badge. Tick once the room has been tried on a Quest 3 and runs smoothly.</p></div>
+        <select id="f-bg" hidden><option value=""></option></select>
+        <div class="field"><label class="check"><input type="checkbox" id="f-featured"> Feature as the lead plate</label></div>
+        <div class="field">
+          <label class="check"><input type="checkbox" id="f-intro"> Show in the home page intro</label>
+          <p class="hint">Each time someone opens the site, one ticked room is picked at random and the ATU logo turns into its scan. Uses the room's small preview scan (<code>preview.sog</code> in its folder), which also shows on the home page.</p>
+          <div class="intro-opts" id="intro-opts">
+            <div class="field row2" style="margin:12px 0 10px">
+              <div><label for="f-intro-up">Up direction in the scan</label><select id="f-intro-up"><option value="-y">&minus;Y (most scans)</option><option value="+y">+Y</option><option value="+z">+Z (drone, lidar)</option><option value="-z">&minus;Z</option></select></div>
+              <div><label for="f-intro-turn">Turn to face the viewer</label><select id="f-intro-turn"><option value="0">0&deg;</option><option value="90">90&deg;</option><option value="180">180&deg;</option><option value="270">270&deg;</option></select></div>
+            </div>
+            <button type="button" class="abtn ghost" id="intro-preview">Preview in the intro</button>
+            <p class="hint" id="intro-hint">Opens the home page intro with this model. If it arrives upside down or facing away, change the settings above and preview again.</p>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="abtn accent" id="submit-btn">Add room</button>
+          <button type="button" class="abtn ghost" id="cancel-btn" style="display:none">Cancel edit</button>
+        </div>
+      </form>
+
+      <div class="admin-list-col">
+        <div class="admin-list-head"><h3>Rooms</h3><span id="admin-count"></span></div>
+        <div id="admin-list"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- viewer -->
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="v-title">
+  <div class="viewer-bar">
+    <div class="v-head">
+      <div class="v-nav"><button class="v-btn" id="v-prev" aria-label="Previous room" title="Previous room (left arrow)">&larr;</button><button class="v-btn" id="v-next" aria-label="Next room" title="Next room (right arrow)">&rarr;</button></div>
+      <div style="min-width:0"><div class="v-title" id="v-title">—</div><div class="v-sub" id="v-sub"></div></div>
+      <span class="v-pos" id="v-pos"></span>
+    </div>
+    <div class="v-actions">
+      <a class="v-btn" id="v-room" hidden target="_blank" rel="noopener" title="Open the room on its own page: best for VR and AR on a headset, and for a projector">Full screen</a>
+      <button class="v-btn" id="v-share" aria-expanded="false">Share</button>
+      <button class="v-btn" id="v-bg" aria-pressed="false" title="Switch the scene background between dark and white">White background</button>
+      <button class="v-btn" id="v-info" aria-pressed="true">Notes</button>
+      <button class="v-btn" id="v-close" aria-label="Close viewer">Close</button>
+    </div>
+  </div>
+  <div class="share-pop" id="share-pop" role="dialog" aria-label="Share this room">
+    <h4>Share this room</h4>
+    <div class="share-row"><input type="text" id="share-url" readonly aria-label="Link to this room"><button type="button" class="v-btn" id="share-copy">Copy</button></div>
+    <div class="share-qr" id="share-qr">Making QR code&hellip;</div>
+    <div class="share-acts"><button type="button" class="v-btn" id="share-dl">Download QR code</button><button type="button" class="v-btn" id="share-native" hidden>Share&hellip;</button></div>
+    <p class="share-note">The QR code opens this room directly. Print it for lab sheets, or for the door of the real room.</p>
+  </div>
+  <div class="viewer-body">
+    <div class="viewer-stage" id="v-stage"></div>
+    <aside class="v-rail" id="v-rail"></aside>
+  </div>
+</div>
+
+<script>
+/* ==========================================================================
+   CONFIG — masthead + collection order
+   ========================================================================== */
+const SITE = {
+  collection:"Galway",
+  intro:"Server and comms rooms on the Galway campuses, scanned in 3D and rebuilt as interactive training rooms.",
+  footer:"Galway \u00b7 ATU Server Rooms",
+  logo:"../logo.png"
+};
+const GROUP_BY_TYPE = false;   // true = a headed section per room type; false = one continuous grid in type order
+const COLLECTIONS = ["Contained pod", "Data hall", "Comms room", "Training lab"];
+
+/* The shared room viewer. A room's "viewer" field is its folder in MODELS_BASE. */
+const VIEWER_BASE = "../viewer/index.html";
+const MODELS_BASE = "../models/galway/";  // this campus's rooms: one folder per room, holding room.json
+const GITHUB = { owner:"RaymondMcNally", repo:"ATU_Server_Room_Training", branch:"main", path:"galway/projects.json" };  // publish projects.json to the site's repo
+
+/* A room folder -> the viewer URL. embed hides the viewer's own title line inside the catalogue's frame;
+   scenario starts that scenario as soon as the room loads. A full http(s) URL is used as-is. */
+const CAT_NAME = MODELS_BASE.replace(/\/+$/,'').split('/').pop();
+const roomFolder = v => String(v||'').trim().replace(/^\/+|\/+$/g,'').split('/').pop().replace(/[^a-z0-9_-]/gi,'');
+function resolveViewer(v,bg,opts){
+  if(!v) return '';
+  const s=String(v).trim();
+  if(/^https?:\/\//i.test(s)) return s;
+  const f=roomFolder(s); if(!f) return '';
+  const o=opts||{};
+  return `${VIEWER_BASE}?room=${CAT_NAME}/${f}${o.full?'':'&embed'}${o.scenario?'&scenario='+encodeURIComponent(o.scenario):''}`;
+}
+
+/* No sample works: an empty or missing projects.json shows the "in preparation" message. */
+const SAMPLE = [];
+
+/* ==========================================================================
+   State + persistence
+   ========================================================================== */
+let DATA = [];
+let editIndex = null;
+let pendingThumb = "";     // data URL or path for the form
+let lastFocused = null;
+
+function store(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function read(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+const ARCHIVE_ID = SITE.collection.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+const STORE = 'srooms-data-' + ARCHIVE_ID;   // per-catalogue key (was a single shared key)
+function save(){ store(STORE, JSON.stringify(DATA)); }
+
+const $ = id => document.getElementById(id);
+$('collection-name').textContent = SITE.collection;
+$('intro').textContent = SITE.intro;
+$('footer-left').textContent = SITE.footer;
+
+/* logo */
+const logoImg = $('logo-img'); logoImg.src = SITE.logo;
+logoImg.onerror = () => { logoImg.parentElement.innerHTML = '<span class="logo-mark">ATU</span>'; };
+
+/* theme */
+const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+const themeBtn=$('theme-btn');
+function setTheme(t){ document.documentElement.setAttribute('data-theme',t); themeBtn.innerHTML=t==='dark'?SUN:MOON; store('archive-theme',t); }
+setTheme(read('archive-theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+themeBtn.onclick=()=>setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
+
+/* ==========================================================================
+   Gallery
+   ========================================================================== */
+const results=$('results'), statusEl=$('status'), searchWrap=$('search'), qInput=$('q');
+const state={ q:'', type:'All', year:'All', xr:false };
+const TYPE_HUE={ 'Contained pod':176, 'Data hall':210, 'Comms room':32, 'Training lab':266 };
+/* 'Concept' -> 'Concept model(s)'; a type already ending in 'model' is not doubled */
+function typeLabel(type,plural){ const t=String(type||'').trim()||'Server room'; return plural?t.replace(/(?<!s)$/,'s'):t; }
+function placeholder(type){ const h=TYPE_HUE[type]??176; return `linear-gradient(150deg, hsl(${h} 32% 26%), hsl(${h+16} 22% 15%))`; }
+
+function years(){ const s=[]; DATA.forEach(p=>{ if(p.year && !s.includes(p.year)) s.push(p.year); }); return s.sort().reverse(); }
+function typesInOrder(){
+  const extra=[...new Set(DATA.map(p=>p.type).filter(t=>t && !COLLECTIONS.includes(t)))];
+  return [...COLLECTIONS.filter(t=>DATA.some(p=>p.type===t)), ...extra];
+}
+function chip(label,val,axis,count){
+  const b=document.createElement('button');
+  b.className='filter'; b.dataset.axis=axis; b.dataset.val=val;
+  b.setAttribute('aria-pressed', state[axis]===val);
+  b.innerHTML = count==null?label:`${label}<span class="count">${count}</span>`;
+  b.onclick=()=>{ state[axis]=val; render(); };
+  return b;
+}
+function rebuildFilters(){
+  const tf=$('type-filters'), yf=$('year-filters');
+  tf.querySelectorAll('.filter').forEach(n=>n.remove());
+  yf.querySelectorAll('.filter').forEach(n=>n.remove());
+  tf.appendChild(chip('All','All','type',DATA.length));
+  typesInOrder().forEach(t=>tf.appendChild(chip(t,t,'type',DATA.filter(p=>p.type===t).length)));
+  yf.appendChild(chip('All','All','year',null));
+  years().forEach(y=>yf.appendChild(chip(y,y,'year',DATA.filter(p=>p.year===y).length)));
+  $('count-label').textContent=DATA.length; $('count-word').textContent=DATA.length===1?'room':'rooms';
+  { const vc=$('vr-count'); if(vc) vc.textContent=DATA.filter(p=>p.xr).length; }
+}
+function syncFilters(){ document.querySelectorAll('#type-filters .filter,#year-filters .filter').forEach(b=>b.setAttribute('aria-pressed', state[b.dataset.axis]===b.dataset.val)); }
+
+qInput.addEventListener('input',()=>{ state.q=qInput.value; searchWrap.classList.toggle('has-text',!!qInput.value); render(); });
+$('q-clear').onclick=()=>{ qInput.value=''; state.q=''; searchWrap.classList.remove('has-text'); render(); qInput.focus(); };
+const vrBtn=$('vr-filter'); vrBtn.onclick=()=>{ state.xr=!state.xr; vrBtn.setAttribute('aria-pressed',state.xr); render(); };
+
+function matches(p){
+  const okT=state.type==='All'||p.type===state.type;
+  const okY=state.year==='All'||p.year===state.year;
+  const q=state.q.trim().toLowerCase();
+  const hay=[p.title,p.author,p.type,p.year,p.studio,p.materials,p.notes].filter(Boolean).join(' ').toLowerCase();
+  const okXR=!state.xr||!!p.xr;
+  return okT&&okY&&okXR&&(!q||hay.includes(q));
+}
+const isDefault=()=>state.q.trim()===''&&state.type==='All'&&state.year==='All'&&!state.xr;
+
+function card(p,featured){
+  const btn=document.createElement('button');
+  btn.className='plate'+(featured?' featured':''); btn.type='button';
+  const poster=document.createElement('div'); poster.className='poster';
+  if(p.poster){ const img=document.createElement('img'); img.src=posterSrc(p.poster); img.alt=p.title; img.loading='lazy'; img.onerror=()=>{ img.remove(); poster.style.background=placeholder(p.type); poster.insertAdjacentHTML('afterbegin',`<div class="ph"><div class="ph-title">${esc(p.title)}</div></div>`); }; poster.appendChild(img); }
+  else { poster.style.background=placeholder(p.type); poster.innerHTML=`<div class="ph"><div class="ph-title">${esc(p.title)}</div></div>`; }
+  poster.insertAdjacentHTML('beforeend',`<span class="badge"><span class="dot"></span>${esc(typeLabel(p.type))}</span>`);
+  if(p.xr) poster.insertAdjacentHTML('beforeend',`<span class="badge badge-vr">${VR_ICON}VR</span>`);
+  { const nd=(p.docs||[]).filter(d=>d.src).length; if(nd && p.docConsent) poster.insertAdjacentHTML('beforeend',`<span class="badge badge-doc">${nd} ${nd===1?'document':'documents'}</span>`); }
+  const cap=document.createElement('div'); cap.className='caption';
+  const sub=[p.studio,p.scale?p.scale+' racks':'',(p.scenarios||[]).length?(p.scenarios.length+' scenario'+(p.scenarios.length===1?'':'s')):''].filter(Boolean).map(s=>`<span>${esc(s)}</span>`).join('');
+  cap.innerHTML=`<h2 class="plate-title">${esc(p.title)}</h2><p class="plate-author">${esc(maskName(p.author,p.consent))}</p>${featured&&p.caption?`<p class="plate-lead">${esc(p.caption)}</p>`:''}<div class="plate-sub">${sub}</div>`;
+  btn.append(poster,cap);
+  btn.onclick=()=>openViewer(p,btn);
+  return btn;
+}
+function render(){
+  syncFilters();
+  results.innerHTML=''; VISIBLE=[];
+  const list=DATA.filter(matches);
+  if(!isDefault()){
+    statusEl.classList.add('on');
+    statusEl.innerHTML=`Showing ${list.length} of ${DATA.length} rooms<button id="reset">Clear all</button>`;
+    $('reset').onclick=()=>{ state.q=''; state.type='All'; state.year='All'; qInput.value=''; searchWrap.classList.remove('has-text'); render(); };
+  } else statusEl.classList.remove('on');
+  if(DATA.length===0){ results.innerHTML=`<div class="empty"><h3>In preparation</h3><p>The server rooms on this campus are being scanned and will appear here soon.</p></div>`; return; }
+  if(list.length===0){ results.innerHTML=`<div class="empty"><h3>No rooms match</h3><p>Try a different room name, location, type or year, or clear the filters to see everything.</p></div>`; return; }
+  if(isDefault()){
+    const feat=DATA.find(p=>p.featured);
+    if(feat){ const lead=document.createElement('div'); lead.className='grid lead'; lead.appendChild(card(feat,true)); results.appendChild(lead); VISIBLE.push(feat); }
+    if(!GROUP_BY_TYPE){
+      const g=document.createElement('div'); g.className='grid';
+      const order=typesInOrder(), rank=p=>{ const i=order.indexOf(p.type); return i<0?order.length:i; };
+      DATA.filter(p=>!p.featured).sort((x,y)=>rank(x)-rank(y)).forEach(p=>{ g.appendChild(card(p,false)); VISIBLE.push(p); });
+      if(g.children.length) results.appendChild(g);
+    } else typesInOrder().forEach(type=>{
+      const items=DATA.filter(p=>p.type===type&&!p.featured);
+      if(!items.length) return;
+      const sec=document.createElement('section'); sec.className='collection';
+      sec.innerHTML=`<div class="collection-head"><h2>${esc(typeLabel(type,true))}</h2><span class="c-count">${items.length}</span></div>`;
+      const g=document.createElement('div'); g.className='grid';
+      items.forEach(p=>{ g.appendChild(card(p,false)); VISIBLE.push(p); });
+      sec.appendChild(g); results.appendChild(sec);
+    });
+  } else { const g=document.createElement('div'); g.className='grid'; list.forEach(p=>{ g.appendChild(card(p,false)); VISIBLE.push(p); }); results.appendChild(g); }
+}
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function maskName(name,consent){ if(consent) return name; const p=String(name||'').trim().split(/\s+/); return p.length<2?(p[0]||''):p[0]+' '+p[p.length-1][0]+'.'; }
+const VR_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9.5A2.5 2.5 0 0 1 6.5 7h11A2.5 2.5 0 0 1 20 9.5v4a2.5 2.5 0 0 1-2.5 2.5h-2.6a1.6 1.6 0 0 1-1.3-.7l-.7-1a1.4 1.4 0 0 0-2.3 0l-.7 1a1.6 1.6 0 0 1-1.3.7H6.5A2.5 2.5 0 0 1 4 13.5z"/></svg>';
+const XR_HINT_BASE='Adds a VR badge. Tick once the room has been tried on a Quest 3 and runs smoothly.';
+
+/* ==========================================================================
+   Viewer
+   ========================================================================== */
+const viewer=$('viewer'), vStage=$('v-stage'), vRail=$('v-rail'), vInfoBtn=$('v-info');
+let infoOpen=true;
+function applyInfo(){ viewer.classList.toggle('info-open',infoOpen); vInfoBtn.setAttribute('aria-pressed',infoOpen); }
+vInfoBtn.onclick=()=>{ infoOpen=!infoOpen; applyInfo(); };
+/* background switch: only for scans hosted here (a superspl.at link keeps its own settings) */
+let vProject=null, vBg='dark';
+const vBgBtn=$('v-bg');
+const isLocalScan=v=>false;   // the room viewer has its own scan and model switch
+function syncBgBtn(){
+  const ok=vProject && isLocalScan(vProject.viewer);
+  vBgBtn.style.display=ok?'':'none';
+  vBgBtn.textContent=vBg==='white'?'Dark background':'White background';
+  vBgBtn.setAttribute('aria-pressed', vBg==='white');
+}
+vBgBtn.onclick=()=>{
+  if(!vProject) return;
+  vBg=vBg==='white'?'dark':'white'; syncBgBtn();
+  const f=vStage.querySelector('iframe'); if(f) f.src=resolveViewer(vProject.viewer,vBg);
+};
+
+/* ==========================================================================
+   Documents: PDFs (or links) attached to a project, opened from the viewer.
+   A PDF added in the admin waits in this browser (IndexedDB) until you
+   export or publish; then it becomes documents/<catalogue>/<name>.pdf.
+   ========================================================================== */
+const DOCS_BASE = '../documents/' + MODELS_BASE.replace(/\/+$/,'').split('/').pop() + '/';
+const DOC_MAX = 25 * 1048576;
+const DOC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>';
+const LINK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1 1"/><path d="M14 10a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1-1"/></svg>';
+const DOCDB = (() => {
+  let dbp;
+  const db = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('srooms-docs', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const run = (mode, fn) => db().then(d => new Promise((res, rej) => { const t = d.transaction('files', mode), q = fn(t.objectStore('files')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+  return { put:(k, v) => run('readwrite', s => s.put(v, k)), get:k => run('readonly', s => s.get(k)), del:k => run('readwrite', s => s.delete(k)) };
+})();
+const SHOWN_DOCS = {};                                                     // exported this session: path -> blob URL, until uploaded
+const fmtMB = n => n ? (n / 1048576 >= 1 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB') : '';
+const isLink = d => /^https?:\/\//i.test(d.src || '');
+async function docURL(d){
+  if (!d || !d.src) return '';
+  if (d.src.startsWith('pending:')){ const b = await DOCDB.get(d.src.slice(8)).catch(() => null); return b ? URL.createObjectURL(b) : ''; }
+  return SHOWN_DOCS[d.src] || d.src;
+}
+
+/* ---------- admin: the form's document list ---------- */
+let formDocs = [];
+function renderDocRows(){
+  $('doc-rows').innerHTML = '';
+  formDocs.forEach((d, i) => {
+    const row = document.createElement('div'); row.className = 'doc-row';
+    const inp = document.createElement('input'); inp.type = 'text'; inp.value = d.label || ''; inp.setAttribute('aria-label', 'Document label');
+    inp.oninput = () => d.label = inp.value;
+    const info = document.createElement('small');
+    info.textContent = isLink(d) ? 'Link' : d.src.startsWith('pending:') ? `PDF, ${fmtMB(d.size)}, not yet published` : `PDF${d.size ? ', ' + fmtMB(d.size) : ''}`;
+    const rm = document.createElement('button'); rm.type = 'button'; rm.textContent = 'Remove';
+    rm.onclick = () => { if (d.src.startsWith('pending:')) DOCDB.del(d.src.slice(8)).catch(() => {}); formDocs.splice(i, 1); renderDocRows(); };
+    row.append(inp, info, rm); $('doc-rows').appendChild(row);
+  });
+}
+function docHint(msg, bad){ const h = $('doc-hint'); h.textContent = msg; h.style.color = bad ? '#B23A48' : ''; }
+const DOC_HINT_BASE = $('doc-hint').textContent;
+$('doc-file-btn').onclick = () => $('doc-file').click();
+$('doc-file').onchange = async () => {
+  const f = $('doc-file').files[0]; $('doc-file').value = '';
+  if (!f) return;
+  if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf'){ docHint('That file is not a PDF.', true); return; }
+  if (f.size > DOC_MAX){ docHint(`${f.name} is ${fmtMB(f.size)}, over the 25 MB upload limit. Put it on OneDrive, SharePoint or the library repository and use Add link instead.`, true); return; }
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  try { await DOCDB.put(id, f); } catch(e){ docHint('This browser could not store the PDF. Try again, or use a link.', true); return; }
+  formDocs.push({ label:$('doc-label').value.trim() || f.name.replace(/\.pdf$/i, ''), src:'pending:' + id, size:f.size });
+  $('doc-label').value = ''; docHint(DOC_HINT_BASE); renderDocRows();
+};
+$('doc-link-btn').onclick = () => {
+  const url = (prompt('Paste the link to the document (OneDrive, SharePoint, library repository):') || '').trim();
+  if (!url) return;
+  if (!/^https?:\/\//i.test(url)){ docHint('Links need to start with https://', true); return; }
+  formDocs.push({ label:$('doc-label').value.trim() || 'Document', src:url });
+  $('doc-label').value = ''; docHint(DOC_HINT_BASE); renderDocRows();
+};
+
+/* ---------- export / publish: pending PDFs become files ---------- */
+function bytesToB64(u8){ let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+async function extractDocs(list){
+  const used = new Set(), files = [];
+  list.forEach(p => (p.docs || []).forEach(d => { if (d.src && !d.src.startsWith('pending:') && !isLink(d)) used.add(d.src.split('/').pop()); }));
+  const json = [];
+  for (const p of list){
+    const q = { ...p };
+    if (Array.isArray(p.docs)){
+      q.docs = [];
+      for (const d of p.docs){
+        if (!d.src || !d.src.startsWith('pending:')){ q.docs.push({ ...d }); continue; }
+        const blob = await DOCDB.get(d.src.slice(8)).catch(() => null);
+        if (!blob) continue;                                               // lost from this browser: leave it out
+        const base = slug(`${p.title}-${p.author}-${d.label}`);
+        let name = `${base}.pdf`, n = 2; while (used.has(name)) name = `${base}-${n++}.pdf`; used.add(name);
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        files.push({ repo:`documents/${CAT}/${name}`, rel:DOCS_BASE + name, bytes, key:d.src.slice(8), pending:d.src, blob });
+        q.docs.push({ label:d.label, src:DOCS_BASE + name, size:d.size });
+      }
+    }
+    json.push(q);
+  }
+  return { json, files };
+}
+function applyDocs(files){
+  files.forEach(f => {
+    SHOWN_DOCS[f.rel] = URL.createObjectURL(f.blob);
+    DATA.forEach(p => (p.docs || []).forEach(d => { if (d.src === f.pending) d.src = f.rel; }));
+    formDocs.forEach(d => { if (d.src === f.pending) d.src = f.rel; });
+    DOCDB.del(f.key).catch(() => {});
+  });
+  save(); renderAdmin(); renderDocRows();
+}
+
+/* ---------- viewer: documents in the Notes panel, opened in a reader ---------- */
+const reader = document.createElement('div'); reader.className = 'doc-reader';
+reader.innerHTML = '<div class="doc-bar"><b></b><a class="v-btn" target="_blank" rel="noopener">Open in new tab</a><a class="v-btn" download>Download</a><button type="button" class="v-btn">Close</button></div><iframe title="Document"></iframe>';
+const rTitle = reader.querySelector('b'), rOpen = reader.querySelectorAll('a')[0], rDown = reader.querySelectorAll('a')[1], rFrame = reader.querySelector('iframe');
+reader.querySelector('button').onclick = () => { reader.classList.remove('on'); rFrame.src = 'about:blank'; };
+document.querySelector('.viewer-body').appendChild(reader);
+const phone = () => window.innerWidth < 760 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+async function openDoc(d){
+  if (isLink(d)){ window.open(d.src, '_blank', 'noopener'); return; }
+  const url = await docURL(d); if (!url) return;
+  if (phone()){ window.open(url, '_blank', 'noopener'); return; }         // phones show PDFs better full-screen
+  rTitle.textContent = d.label || 'Document'; rOpen.href = url; rDown.href = url;
+  rDown.setAttribute('download', (d.label || 'document').replace(/[^\w\- ]+/g, '') + '.pdf');
+  rFrame.src = url; reader.classList.add('on');
+}
+function docsPanel(p){
+  const docs = (p.docs || []).filter(d => d.src);
+  if (!docs.length || !p.docConsent) return '';
+  return `<p class="r-docs-h">Documents</p><ul class="r-docs">${docs.map((d, i) =>
+    `<li><button type="button" class="r-doc" data-doc="${i}">${isLink(d) ? LINK_ICON : DOC_ICON}<span><b>${esc(d.label || 'Document')}</b><small>${isLink(d) ? 'Opens in a new tab' : 'PDF' + (d.size ? ', ' + fmtMB(d.size) : '')}</small></span></button></li>`).join('')}</ul>`;
+}
+vRail.addEventListener('click', e => { const b = e.target.closest('[data-doc]'); if (b && vProject) openDoc((vProject.docs || []).filter(d => d.src)[+b.dataset.doc]); });
+
+/* ==========================================================================
+   Direct links (#work/<id>), previous / next, share + QR, cite this work
+   ========================================================================== */
+let VISIBLE = [];                                                          // works in the order shown on the page
+const workId = p => p.id || slug(`${p.title}-${p.author}`);
+const workURL = p => location.href.split('#')[0] + '#work/' + workId(p);
+const hashWork = () => { const m = location.hash.match(/^#work\/(.+)$/); return m ? decodeURIComponent(m[1]) : null; };
+let pushedWork = false;
+
+function navList(){ return VISIBLE.length ? VISIBLE : DATA; }
+function syncNav(){
+  const L = navList(), i = L.indexOf(vProject);
+  $('v-prev').disabled = i <= 0; $('v-next').disabled = i < 0 || i >= L.length - 1;
+  $('v-pos').textContent = i >= 0 && L.length > 1 ? `${i + 1} of ${L.length}` : '';
+}
+function step(d){ const L = navList(), i = L.indexOf(vProject); const q = L[i + d]; if (q) openViewer(q, lastFocused, true); }
+$('v-prev').onclick = () => step(-1); $('v-next').onclick = () => step(1);
+viewer.addEventListener('keydown', e => {
+  if (reader.classList.contains('on') || /INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ''))) return;
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); step(-1); }
+  if (e.key === 'ArrowRight'){ e.preventDefault(); step(1); }
+});
+
+/* keep the address in step with the viewer, so links, bookmarks and Back all work */
+function setWorkHash(p, replace){
+  const h = '#work/' + encodeURIComponent(workId(p));
+  if (location.hash === h) return;
+  if (replace || pushedWork) history.replaceState(null, '', h); else { history.pushState(null, '', h); pushedWork = true; }
+}
+function clearWorkHash(){
+  if (!hashWork()) return;
+  if (pushedWork){ pushedWork = false; history.back(); } else history.replaceState(null, '', location.pathname + location.search);
+}
+function openFromHash(){
+  const id = hashWork();
+  if (!id){ if (viewer.classList.contains('on')) closeViewer(true); return; }
+  const p = DATA.find(x => workId(x) === id);
+  if (p && vProject !== p) openViewer(p, null, true, true);
+}
+window.addEventListener('popstate', () => { pushedWork = false; openFromHash(); });
+
+/* share: link, QR code (drawn with a small library, loaded on first use), native share on phones */
+let qrLib = null;
+function loadQR(){ return qrLib || (qrLib = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = () => res(window.qrcode); s.onerror = rej; document.head.appendChild(s); })); }
+async function qrCanvas(p, scale){
+  const QR = await loadQR(), q = QR(0, 'M'); q.addData(workURL(p)); q.make();
+  const n = q.getModuleCount(), pad = 4, px = scale, W = (n + pad * 2) * px, cap = Math.round(px * 9);
+  const c = document.createElement('canvas'); c.width = W; c.height = W + cap; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#17191A';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect((k + pad) * px, (r + pad) * px, px, px);
+  g.textAlign = 'center'; g.font = `600 ${Math.round(px * 2.6)}px Arial, sans-serif`;
+  g.fillText(String(p.title).slice(0, 40), W / 2, W + px * 2.2);
+  g.font = `${Math.round(px * 2)}px Arial, sans-serif`; g.fillStyle = '#63696B';
+  g.fillText('ATU Server Rooms', W / 2, W + px * 5.4);
+  return c;
+}
+const sharePop = $('share-pop'), shareBtn = $('v-share');
+function closeShare(){ sharePop.classList.remove('on'); shareBtn.setAttribute('aria-expanded', 'false'); }
+shareBtn.onclick = async () => {
+  if (sharePop.classList.contains('on')) return closeShare();
+  const p = vProject; if (!p) return;
+  $('share-url').value = workURL(p); sharePop.classList.add('on'); shareBtn.setAttribute('aria-expanded', 'true');
+  $('share-native').hidden = !navigator.share;
+  const box = $('share-qr'); box.textContent = 'Making QR code…';
+  try { const c = await qrCanvas(p, 6); const img = new Image(); img.alt = 'QR code for this work'; img.src = c.toDataURL('image/png'); box.innerHTML = ''; box.appendChild(img); }
+  catch(e){ box.textContent = 'The QR code could not be made. The link above still works.'; }
+};
+$('share-copy').onclick = async () => { const i = $('share-url'); try { await navigator.clipboard.writeText(i.value); } catch(e){ i.select(); document.execCommand('copy'); } $('share-copy').textContent = 'Copied'; setTimeout(() => $('share-copy').textContent = 'Copy', 1500); };
+$('share-dl').onclick = async () => { const p = vProject; if (!p) return; try { const c = await qrCanvas(p, 16); const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = `qr-${workId(p)}.png`; a.click(); } catch(e){} };
+$('share-native').onclick = () => { const p = vProject; if (p && navigator.share) navigator.share({ title:p.title, text:`${p.title}, ATU Server Rooms`, url:workURL(p) }).catch(() => {}); };
+document.addEventListener('click', e => { if (sharePop.classList.contains('on') && !sharePop.contains(e.target) && e.target !== shareBtn) closeShare(); });
+
+/* cite this work (Harvard style); the name follows the student's consent choice */
+function citation(p){
+  const parts = String(p.author || '').trim().split(/\s+/).filter(Boolean);
+  let who = '';
+  if (parts.length){
+    if (p.consent && parts.length > 1) who = `${parts[parts.length - 1]}, ${parts.slice(0, -1).map(x => x[0] + '.').join(' ')}`;
+    else who = maskName(p.author, p.consent);
+  }
+  const yr = p.year ? `(${p.year})` : '(n.d.)', studio = p.studio ? ` ${String(p.studio).split(/\s+[—–-]\s+/)[0].trim()}.` : '';
+  const today = new Date().toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' });
+  return { html:`${esc(who)} ${esc(yr)} <i>${esc(p.title)}</i> [Interactive 3D training model]. ${esc(SITE.collection)} campus. ATU Server Rooms. Available at: ${esc(workURL(p))} (Accessed: ${esc(today)}).`,
+           text:`${who} ${yr} ${p.title} [Interactive 3D training model]. ${SITE.collection} campus. ATU Server Rooms. Available at: ${workURL(p)} (Accessed: ${today}).` };
+}
+function citePanel(p){ return `<p class="r-cite-h">Cite this room <button type="button" data-cite>Copy</button></p><p class="r-cite">${citation(p).html}</p>`; }
+
+/* scenarios: the catalogue list comes from the viewer's scenario engine, so names never drift */
+let SCEN = [];
+const scenReady = import('../viewer/scenarios.js').then(m => { SCEN = m.SCENARIO_INFO || []; }).catch(() => {});
+const scenOf = p => (Array.isArray(p.scenarios) ? p.scenarios : SCEN.map(s => s.id)).map(id => SCEN.find(s => s.id === id)).filter(Boolean);
+let vScenario = '';
+function scenPanel(p){
+  const list = scenOf(p); if (!list.length) return '';
+  return `<p class="r-docs-h">Scenarios</p><ul class="r-scen">${list.map(s => `<li><button type="button" data-scen="${esc(s.id)}" aria-pressed="${vScenario===s.id}"><span>${esc(s.title)}</span><small>${esc(s.level)} · ${esc(s.mins)} min</small></button></li>`).join('')}</ul>`;
+}
+vRail.addEventListener('click', e => {
+  const b = e.target.closest('[data-scen]'); if (!b || !vProject) return;
+  vScenario = b.dataset.scen;
+  const f = vStage.querySelector('iframe'); if (f) f.src = resolveViewer(vProject.viewer, null, { scenario:vScenario });
+  vRail.querySelectorAll('[data-scen]').forEach(x => x.setAttribute('aria-pressed', x.dataset.scen === vScenario));
+  if (window.innerWidth <= 760){ infoOpen = false; applyInfo(); }
+});
+vRail.addEventListener('click', async e => {
+  const b = e.target.closest('[data-cite]'); if (!b || !vProject) return;
+  try { await navigator.clipboard.writeText(citation(vProject).text); b.textContent = 'Copied'; } catch(err){ b.textContent = 'Select and copy'; }
+  setTimeout(() => b.textContent = 'Copy', 1500);
+});
+
+function openViewer(p,trigger,stepping,fromHash,scenario){
+  if(!stepping) lastFocused=trigger||document.activeElement;
+  closeShare(); reader.classList.remove('on'); rFrame.src='about:blank';
+  $('v-title').textContent=p.title;
+  $('v-sub').textContent=[p.type,p.studio,p.author].filter(Boolean).join('  ·  ');
+  vStage.innerHTML='';
+  vProject=p; vBg='dark'; syncBgBtn(); vScenario=scenario||'';
+  if(p.viewer){ const f=document.createElement('iframe'); f.src=resolveViewer(p.viewer,vBg,{ scenario:vScenario }); f.allow='fullscreen; xr-spatial-tracking'; f.title=`${p.title} — interactive room`; vStage.appendChild(f); }
+  else vStage.innerHTML=`<div class="v-empty"><h3>This room isn't linked to its files yet</h3><p>Open Manage rooms, edit this room, and type its folder name from <code>models/${esc(CAT_NAME)}/</code>.</p></div>`;
+  const full=resolveViewer(p.viewer,null,{ full:true }); $('v-room').hidden=!full; if(full) $('v-room').href=full;
+  if(p.viewer && p.xr) vStage.insertAdjacentHTML('beforeend',`<div class="vr-flag" title="Tested in VR and AR: on a Quest 3, open Full screen and press Enter VR or Enter AR">${VR_ICON}<span>VR / AR</span></div>`);
+  const meta=[['Type',p.type],['Location',p.studio],['Owner',p.author],['Racks',p.scale],['Devices',p.size],['Equipment',p.materials],['Captured',[p.captured,p.method].filter(Boolean).join(', ')]].filter(r=>r[1]).map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('');
+  vRail.innerHTML=`<div class="r-author">${esc(p.title)}</div><div class="r-title">${esc(SITE.collection)} campus${p.year?' · '+esc(p.year):''}</div><dl class="v-meta">${meta}</dl>${scenPanel(p)}${docsPanel(p)}<p class="r-notes-h">About this room</p><p class="r-notes${p.notes?'':' empty-note'}">${p.notes?esc(p.notes):'No notes added for this room yet.'}</p>${citePanel(p)}`;
+  infoOpen=window.innerWidth>760; applyInfo();
+  viewer.classList.add('on'); document.body.style.overflow='hidden'; if(!stepping) $('v-close').focus();
+  syncNav(); if(!fromHash) setWorkHash(p, stepping);
+}
+function closeViewer(fromHash){ closeShare(); if(fromHash!==true) clearWorkHash(); vProject=null; reader.classList.remove('on'); rFrame.src='about:blank'; viewer.classList.remove('on'); vStage.innerHTML=''; vRail.innerHTML=''; document.body.style.overflow=''; if(lastFocused) lastFocused.focus(); }
+$('v-close').onclick=()=>closeViewer();
+viewer.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(sharePop.classList.contains('on')) closeShare(); else if(reader.classList.contains('on')){ reader.classList.remove('on'); rFrame.src='about:blank'; } else closeViewer(); } });
+
+/* ==========================================================================
+   Admin — form, list, import/export
+   ========================================================================== */
+function goAdmin(on){ document.body.classList.toggle('admin-mode',on); if(on){ renderAdmin(); window.scrollTo(0,0); } }
+$('manage-link').onclick=()=>{ location.hash='admin'; };
+$('exit-admin').onclick=()=>{ location.hash=''; };
+window.addEventListener('hashchange',()=>goAdmin(location.hash==='#admin'));
+
+function refreshTypeOptions(){ $('type-options').innerHTML=[...new Set([...COLLECTIONS,...DATA.map(p=>p.type).filter(Boolean)])].map(t=>`<option value="${esc(t)}">`).join(''); }
+
+/* thumbnail: resize on upload, keep files small */
+function processImage(file){
+  return new Promise(res=>{
+    const img=new Image();
+    img.onload=()=>{ const max=900; let w=img.width,h=img.height; if(w>max){ h=Math.round(h*max/w); w=max; } const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(img,0,0,w,h); res(c.toDataURL('image/jpeg',.82)); URL.revokeObjectURL(img.src); };
+    img.onerror=()=>res(''); img.src=URL.createObjectURL(file);
+  });
+}
+function setThumb(src){ pendingThumb=src||''; const box=$('thumb-prev'); if(pendingThumb){ $('thumb-img').src=posterSrc(normPoster(pendingThumb)); box.classList.add('on'); } else box.classList.remove('on'); }
+const drop=$('drop'), thumbFile=$('f-thumb-file'), thumbUrl=$('f-thumb-url');
+drop.onclick=()=>thumbFile.click();
+thumbFile.onchange=async e=>{ if(e.target.files[0]){ setThumb(await processImage(e.target.files[0])); thumbUrl.value=''; } };
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop',async e=>{ const f=e.dataTransfer.files[0]; if(f&&f.type.startsWith('image/')){ setThumb(await processImage(f)); thumbUrl.value=''; } });
+thumbUrl.addEventListener('input',()=>{ if(thumbUrl.value.trim()){ setThumb(thumbUrl.value.trim()); } else if(pendingThumb && !pendingThumb.startsWith('data:')) setThumb(''); });
+$('thumb-rm').onclick=()=>{ setThumb(''); thumbUrl.value=''; thumbFile.value=''; };
+
+/* live preview of the room, and a check that its folder holds a room.json (racks and devices filled in from it) */
+const vwr=$('f-viewer'), pe=$('preview-embed'), pf=$('preview-frame');
+let peTimer=null;
+async function checkSize(v){
+  const rc=$('room-check'), f=roomFolder(v);
+  if(!f){ rc.textContent=''; return; }
+  try{
+    const r=await fetch(MODELS_BASE+f+'/room.json',{cache:'no-store'});
+    if(!r.ok) throw 0;
+    const room=await r.json();
+    let racks='', devs='';
+    try{ const d=await (await fetch(MODELS_BASE+f+'/'+room.model.devices,{cache:'no-store'})).json(); const L=d.devices||d; devs=String(L.length); racks=String(new Set(L.map(x=>x.rack)).size); }catch(e){}
+    rc.textContent=`Found ${room.name||f}${racks?`: ${racks} racks, ${devs} devices`:''}${room.preview?', with a preview scan for the home page':''}.`; rc.style.color='var(--teal)';
+    if(racks && !$('f-scale').value) $('f-scale').value=racks;
+    if(devs && !$('f-size').value) $('f-size').value=devs;
+    if(room.captured && !$('f-captured').value) $('f-captured').value=room.captured;
+    if(room.scanner && !$('f-method').value) $('f-method').value=room.scanner;
+    if(room.location && !$('f-studio').value) $('f-studio').value=room.location;
+    if(room.name && !$('f-title').value) $('f-title').value=room.name;
+    formPreview=room.preview?f+'/'+room.preview:'';
+    const u=resolveViewer(f); if(pf.dataset.src!==u){ pf.src=u; pf.dataset.src=u; } pe.classList.add('on');
+  }catch(e){ rc.textContent=`No room.json found in models/${CAT_NAME}/${f}/ yet. Upload the room folder to the repo first (or check the spelling).`; rc.style.color='#B23A48'; formPreview=''; pe.classList.remove('on'); pf.src='about:blank'; pf.dataset.src=''; }
+}
+let formPreview='';
+function renderScenChecks(sel){
+  const box=$('scen-checks'); const on=new Set(Array.isArray(sel)?sel:SCEN.map(s=>s.id));
+  box.innerHTML=SCEN.map(s=>`<label class="check"><input type="checkbox" value="${esc(s.id)}" ${on.has(s.id)?'checked':''}> ${esc(s.title)}</label>`).join('') || '<p class="hint">Scenario list not available.</p>';
+}
+const formScen=()=>[...$('scen-checks').querySelectorAll('input:checked')].map(i=>i.value);
+scenReady.then(()=>renderScenChecks(editIndex===null?null:DATA[editIndex].scenarios));
+vwr.addEventListener('input',()=>{ clearTimeout(peTimer); peTimer=setTimeout(()=>checkSize(vwr.value),500); });
+
+/* home page intro: the room's preview scan, as seen from the site root */
+const ROOT_MODELS = MODELS_BASE.replace(/^(\.\.\/)+/, '');
+function introSrc(v){ return formPreview ? ROOT_MODELS + formPreview : ''; }
+function syncIntroOpts(){ $('intro-opts').classList.toggle('on', $('f-intro').checked); }
+$('f-intro').addEventListener('change', syncIntroOpts);
+$('intro-preview').onclick=()=>{
+  const src=introSrc(vwr.value);
+  if(!src){ $('intro-hint').textContent='The intro needs the room\'s preview scan (preview.sog in its folder, named in room.json). Type the room folder first.'; $('intro-hint').style.color='#B23A48'; return; }
+  $('intro-hint').style.color=''; 
+  const f={ src, title:$('f-title').value.trim()||'Untitled', by:$('f-author').value.trim(),
+    note:[$('f-studio').value.trim(), $('f-year').value.trim()].filter(Boolean).join(', '),
+    up:$('f-intro-up').value, turn:Number($('f-intro-turn').value) };
+  const b64u=btoa(unescape(encodeURIComponent(JSON.stringify(f)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  window.open('../index.html?intro&preview='+b64u, '_blank');
+};
+
+/* form submit */
+$('proj-form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const p={
+    author:$('f-author').value.trim(), title:$('f-title').value.trim(),
+    type:$('f-type').value.trim(), year:$('f-year').value.trim(),
+    studio:$('f-studio').value.trim(), viewer:roomFolder(vwr.value)||vwr.value.trim(), preview:formPreview||undefined, scenarios:formScen(),
+    poster:normPoster(pendingThumb), caption:$('f-caption').value.trim(),
+    notes:$('f-notes').value.trim(), consent:true, xr:$('f-xr').checked, featured:$('f-featured').checked,
+    intro:$('f-intro').checked, introUp:$('f-intro-up').value, introTurn:Number($('f-intro-turn').value),
+    scale:$('f-scale').value.trim(), size:$('f-size').value.trim(), materials:$('f-materials').value.trim(), captured:$('f-captured').value.trim(), method:$('f-method').value.trim(),
+    docs:formDocs.filter(d=>d.src).map(d=>({ ...d, label:(d.label||'').trim()||'Document' })), docConsent:$('f-docconsent').checked
+  };
+  if(!p.author||!p.title){ return; }
+  { const prev=editIndex===null?null:DATA[editIndex]; p.id=(prev&&prev.id)||workId(prev||p); let n=2; const base=p.id; while(DATA.some((x,i)=>i!==editIndex&&workId(x)===p.id)) p.id=`${base}-${n++}`; }   // a stable address for this work
+  if(p.featured) DATA.forEach(x=>x.featured=false);
+  if(editIndex===null) DATA.push(p); else DATA[editIndex]=p;
+  save(); resetForm(); rebuildFilters(); render(); renderAdmin();
+});
+$('cancel-btn').onclick=resetForm;
+
+function resetForm(){
+  editIndex=null; pendingThumb=''; formDocs=[]; renderDocRows(); docHint(DOC_HINT_BASE);
+  $('proj-form').reset(); formPreview=''; $('room-check').textContent=''; renderScenChecks(null); syncIntroOpts(); $('intro-hint').style.color=''; setThumb(''); pe.classList.remove('on'); pf.src='about:blank'; { const xh=$('xr-hint'); if(xh){ xh.textContent=XR_HINT_BASE; xh.style.color=''; } }
+  $('submit-btn').textContent='Add room'; $('cancel-btn').style.display='none';
+}
+function editProject(i){
+  const p=DATA[i]; editIndex=i;
+  $('f-author').value=p.author||''; $('f-title').value=p.title||'';
+  $('f-type').value=p.type||''; $('f-year').value=p.year||'';
+  $('f-studio').value=p.studio||''; vwr.value=p.viewer||'';
+  $('f-scale').value=p.scale||''; $('f-size').value=p.size||''; $('f-materials').value=p.materials||''; $('f-captured').value=p.captured||''; $('f-method').value=p.method||'';
+  $('f-caption').value=p.caption||''; $('f-notes').value=p.notes||'';
+  $('f-featured').checked=!!p.featured; $('f-xr').checked=!!p.xr; formPreview=p.preview||''; renderScenChecks(p.scenarios); checkSize(p.viewer||'');
+  formDocs=(p.docs||[]).map(d=>({ ...d })); renderDocRows(); $('f-docconsent').checked=!!p.docConsent;
+  $('f-intro').checked=!!p.intro; $('f-intro-up').value=p.introUp||'-y'; $('f-intro-turn').value=String(p.introTurn||0); syncIntroOpts();
+  if(p.poster && !p.poster.startsWith('data:')){ thumbUrl.value=p.poster; } else thumbUrl.value='';
+  setThumb(p.poster||'');
+  $('submit-btn').textContent='Save changes'; $('cancel-btn').style.display='inline-block';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function delProject(i){ if(confirm(`Remove "${DATA[i].title}" from this catalogue? Its files in models/ are not deleted.`)){ DATA.splice(i,1); if(editIndex===i) resetForm(); save(); rebuildFilters(); render(); renderAdmin(); } }
+function move(i,d){ const j=i+d; if(j<0||j>=DATA.length) return; [DATA[i],DATA[j]]=[DATA[j],DATA[i]]; save(); render(); renderAdmin(); }
+
+function renderAdmin(){
+  refreshTypeOptions();
+  $('admin-count').textContent=`${DATA.length} room${DATA.length===1?'':'s'}`;
+  const list=$('admin-list');
+  if(!DATA.length){ list.innerHTML=`<p class="list-empty">No rooms yet. Add the first one with the form.</p>`; return; }
+  list.innerHTML='';
+  DATA.forEach((p,i)=>{
+    const row=document.createElement('div'); row.className='row';
+    const thumb = p.poster ? `<img class="rthumb" src="${esc(posterSrc(p.poster))}" alt="">` : `<div class="rthumb" style="background:${placeholder(p.type)}"></div>`;
+    row.innerHTML=`${thumb}
+      <div class="rmeta">
+        <div class="rname">${esc(p.title)} ${p.featured?'<span class="rstar">★ lead</span>':''}${p.intro?'<span class="rintro">in intro</span>':''}${(p.docs||[]).length?`<span class="rintro">${p.docs.length} doc${p.docs.length>1?'s':''}${p.docConsent?'':' (hidden)'}</span>`:''}</div>
+        <div class="rsub">${[p.viewer?esc(p.viewer):'',p.type?esc(p.type):'',p.studio?esc(p.studio):''].filter(Boolean).join(' · ')}${p.viewer?'':' · <span style="color:#B23A48">no room folder</span>'}</div>
+      </div>
+      <div class="racts">
+        <button class="iconbtn" title="Move up" ${i===0?'disabled':''} data-a="up">↑</button>
+        <button class="iconbtn" title="Move down" ${i===DATA.length-1?'disabled':''} data-a="down">↓</button>
+        <button class="iconbtn" title="Edit" data-a="edit">✎</button>
+        <button class="iconbtn" title="Delete" data-a="del">🗑</button>
+      </div>`;
+    row.querySelector('[data-a=up]').onclick=()=>move(i,-1);
+    row.querySelector('[data-a=down]').onclick=()=>move(i,1);
+    row.querySelector('[data-a=edit]').onclick=()=>editProject(i);
+    row.querySelector('[data-a=del]').onclick=()=>delProject(i);
+    list.appendChild(row);
+  });
+}
+
+/* ==========================================================================
+   Thumbnails as image files. A dropped screenshot is kept in the browser until
+   you export or publish; then it's written out as posters/<catalogue>/<name>.jpg
+   and projects.json just points at it, which keeps projects.json small.
+   ========================================================================== */
+const CAT = MODELS_BASE.replace(/\/+$/,'').split('/').pop();          // e.g. "architecture"
+const POSTERS_BASE = '../posters/' + CAT + '/';                        // as seen from this page
+const SHOWN = {};                                                      // exported this session: path -> image, so it still shows before upload
+const posterSrc = v => SHOWN[v] || v || '';
+function normPoster(v){ const s=(v||'').trim(); if(!s || /^data:|[\/:]/.test(s)) return s; return POSTERS_BASE + s; }   // bare filename -> posters folder
+function slug(s){ return String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60) || 'model'; }
+function dataBytes(u){ const i=u.indexOf(','), head=u.slice(0,i), bin=atob(u.slice(i+1)), a=new Uint8Array(bin.length); for(let k=0;k<bin.length;k++) a[k]=bin.charCodeAt(k); return { bytes:a, b64:u.slice(i+1), ext:/png/.test(head)?'png':/webp/.test(head)?'webp':'jpg' }; }
+/* What gets published or exported: without consent only the masked name (first name + initial) is written to projects.json. */
+function publicData(){ return DATA.map(p=>p.consent?p:{ ...p, author:maskName(p.author,false) }); }
+function extractPosters(list){
+  const used=new Set(), files=[];
+  list.forEach(p=>{ if(p.poster && !p.poster.startsWith('data:')) used.add(p.poster.split('/').pop()); });
+  const json=list.map(p=>{
+    const q={...p};
+    if(q.poster && q.poster.startsWith('data:')){
+      const d=dataBytes(q.poster), base=slug(`${q.title}-${q.author}`);
+      let name=`${base}.${d.ext}`, n=2; while(used.has(name)) name=`${base}-${n++}.${d.ext}`;
+      used.add(name);
+      files.push({ repo:`posters/${CAT}/${name}`, rel:POSTERS_BASE+name, bytes:d.bytes, b64:d.b64, data:q.poster });
+      q.poster=POSTERS_BASE+name;
+    }
+    return q;
+  });
+  return { json, files };
+}
+function applyExtracted(files){
+  files.forEach(f=>{ SHOWN[f.rel]=f.data; DATA.forEach(p=>{ if(p.poster===f.data) p.poster=f.rel; }); if(pendingThumb===f.data) pendingThumb=f.rel; });
+  save(); render(); renderAdmin();
+}
+
+/* tiny zip writer (no compression; the images are already compressed) */
+const CRC_T=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(a){ let c=~0; for(let i=0;i<a.length;i++) c=CRC_T[(c^a[i])&255]^(c>>>8); return (~c)>>>0; }
+function makeZip(entries){
+  const enc=new TextEncoder(), parts=[], central=[], d=new Date();
+  const dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate(), tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1);
+  let off=0;
+  for(const e of entries){
+    const nm=enc.encode(e.name), crc=crc32(e.bytes), sz=e.bytes.length;
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(10,tm,true); h.setUint16(12,dt,true);
+    h.setUint32(14,crc,true); h.setUint32(18,sz,true); h.setUint32(22,sz,true); h.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(h.buffer), nm, e.bytes);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(12,tm,true); c.setUint16(14,dt,true);
+    c.setUint32(16,crc,true); c.setUint32(20,sz,true); c.setUint32(24,sz,true); c.setUint16(28,nm.length,true); c.setUint32(42,off,true);
+    central.push(new Uint8Array(c.buffer), nm);
+    off+=30+nm.length+sz;
+  }
+  const cd=central.reduce((s,a)=>s+a.length,0), end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true); end.setUint16(8,entries.length,true); end.setUint16(10,entries.length,true); end.setUint32(12,cd,true); end.setUint32(16,off,true);
+  return new Blob([...parts,...central,new Uint8Array(end.buffer)],{type:'application/zip'});
+}
+
+/* export / import / reload */
+$('export-btn').onclick=async()=>{
+  const { json:j0, files }=extractPosters(publicData());
+  const { json, files:dfiles }=await extractDocs(j0);
+  const entries=[{ name:`${CAT}/projects.json`, bytes:new TextEncoder().encode(JSON.stringify(json,null,2)) }, ...files.map(f=>({ name:f.repo, bytes:f.bytes })), ...dfiles.map(f=>({ name:f.repo, bytes:f.bytes }))];
+  const a=document.createElement('a'); a.href=URL.createObjectURL(makeZip(entries)); a.download=`${CAT}-update.zip`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  if(files.length) applyExtracted(files);
+  if(dfiles.length) applyDocs(dfiles);
+  pub(`Exported ${CAT}-update.zip${files.length||dfiles.length?` with ${[files.length?files.length+' new thumbnail'+(files.length===1?'':'s'):'',dfiles.length?dfiles.length+' new document'+(dfiles.length===1?'':'s'):''].filter(Boolean).join(' and ')}`:''}. Unzip it and drag everything inside into your repo's Upload files page.`,'ok');
+};
+$('import-btn').onclick=()=>$('import-file').click();
+$('import-file').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(Array.isArray(d)){ DATA=d; save(); rebuildFilters(); render(); renderAdmin(); } else alert('That file isn\'t a rooms list (projects.json).'); }catch(err){ alert('Couldn\'t read that file as JSON.'); } }; r.readAsText(f); };
+$('pull-btn').onclick=async()=>{
+  if(!confirm('Reload from the published projects.json and discard local changes in this browser?')) return;
+  try{ const r=await fetch('projects.json',{cache:'no-store'}); if(r.ok){ const d=await r.json(); if(Array.isArray(d)){ DATA=d; save(); rebuildFilters(); render(); renderAdmin(); resetForm(); return; } } alert('No published projects.json found beside this page yet.'); }catch(e){ alert('Couldn\'t reach projects.json (are you viewing this on a web server?).'); }
+};
+
+/* ==========================================================================
+   Boot
+   ========================================================================== */
+/* GitHub publish */
+function ghLoad(){
+  $('gh-owner').value = read('srooms-gh-owner') || GITHUB.owner || '';
+  $('gh-repo').value  = read('srooms-gh-repo')  || GITHUB.repo  || '';
+  $('gh-branch').value= read('srooms-gh-branch')|| GITHUB.branch|| 'main';
+  $('gh-path').value  = read('srooms-gh-path-'+ARCHIVE_ID)  || GITHUB.path  || '';
+  $('gh-token').value = read('srooms-gh-token') || '';
+}
+function ghGet(){ return { owner:$('gh-owner').value.trim(), repo:$('gh-repo').value.trim(), branch:$('gh-branch').value.trim()||'main', path:$('gh-path').value.trim(), token:$('gh-token').value.trim() }; }
+function pub(msg,cls){ const s=$('pub-status'); s.textContent=msg; s.className='pub-status '+(cls||''); }
+function b64(str){ return btoa(unescape(encodeURIComponent(str))); }
+$('gh-setup-btn').onclick=()=>{ ghLoad(); $('gh-panel').classList.toggle('on'); };
+$('gh-close').onclick=()=>$('gh-panel').classList.remove('on');
+$('gh-save').onclick=()=>{ const g=ghGet(); store('srooms-gh-owner',g.owner); store('srooms-gh-repo',g.repo); store('srooms-gh-branch',g.branch); store('srooms-gh-path-'+ARCHIVE_ID,g.path); store('srooms-gh-token',g.token); $('gh-panel').classList.remove('on'); pub('Settings saved.','ok'); };
+$('publish-btn').onclick=async()=>{
+  ghLoad(); const g=ghGet();
+  if(!g.owner||!g.repo||!g.token||!g.path){ $('gh-panel').classList.add('on'); pub('Add your repo details and access token, then Save.','busy'); return; }
+  pub('Publishing…','busy');
+  const api=`https://api.github.com/repos/${g.owner}/${g.repo}/contents/${g.path.split('/').map(encodeURIComponent).join('/')}`;
+  const headers={Authorization:`Bearer ${g.token}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+  try{
+    let sha; const gr=await fetch(`${api}?ref=${encodeURIComponent(g.branch)}`,{headers}); if(gr.ok){ sha=(await gr.json()).sha; }
+    // thumbnails first, as image files beside the catalogue's posters folder
+    const { json, files }=extractPosters(publicData()), prefix=g.path.split('/').slice(0,-2).map(x=>x+'/').join('');   // repo folder holding the site, usually none
+    for(const f of files){
+      pub(`Publishing thumbnail ${files.indexOf(f)+1} of ${files.length}…`,'busy');
+      const fapi=`https://api.github.com/repos/${g.owner}/${g.repo}/contents/${(prefix+f.repo).split('/').map(encodeURIComponent).join('/')}`;
+      let fsha; const fr=await fetch(`${fapi}?ref=${encodeURIComponent(g.branch)}`,{headers}); if(fr.ok){ fsha=(await fr.json()).sha; }
+      const fb={ message:`Add thumbnail ${f.repo} via archive admin`, content:f.b64, branch:g.branch }; if(fsha) fb.sha=fsha;
+      const fp=await fetch(fapi,{method:'PUT',headers,body:JSON.stringify(fb)});
+      if(!fp.ok){ const e=await fp.json().catch(()=>({})); pub(`Thumbnail upload failed (${fp.status}): ${e.message||'check the token has write access'}`,'err'); return; }
+    }
+    if(files.length) applyExtracted(files);
+    // then documents (PDFs), into documents/<catalogue>/
+    const { json:jd, files:dfiles }=await extractDocs(json);
+    for(const f of dfiles){
+      pub(`Publishing document ${dfiles.indexOf(f)+1} of ${dfiles.length} (${fmtMB(f.bytes.length)})…`,'busy');
+      const fapi=`https://api.github.com/repos/${g.owner}/${g.repo}/contents/${(prefix+f.repo).split('/').map(encodeURIComponent).join('/')}`;
+      let fsha; const fr=await fetch(`${fapi}?ref=${encodeURIComponent(g.branch)}`,{headers}); if(fr.ok){ fsha=(await fr.json()).sha; }
+      const fb={ message:`Add document ${f.repo} via archive admin`, content:bytesToB64(f.bytes), branch:g.branch }; if(fsha) fb.sha=fsha;
+      const fp=await fetch(fapi,{method:'PUT',headers,body:JSON.stringify(fb)});
+      if(!fp.ok){ const e=await fp.json().catch(()=>({})); pub(`Document upload failed (${fp.status}): ${e.message||'the file may be too large; try a link instead'}`,'err'); return; }
+    }
+    if(dfiles.length) applyDocs(dfiles);
+    pub('Publishing…','busy');
+    const body={ message:`Update ${g.path} via archive admin`, content:b64(JSON.stringify(jd,null,2)), branch:g.branch };
+    if(sha) body.sha=sha;
+    const pr=await fetch(api,{method:'PUT',headers,body:JSON.stringify(body)});
+    if(pr.ok){ pub('Published \u2713  The live site updates within a minute or two.','ok'); }
+    else{ const e=await pr.json().catch(()=>({})); pub(`Publish failed (${pr.status}): ${e.message||'check the repo, path and token'}`,'err'); }
+  }catch(err){ pub('Publish failed — network/CORS or a bad token. Check the details and try again.','err'); }
+};
+
+(async function boot(){
+  let data=null;
+  try{ const r=await fetch('projects.json',{cache:'no-store'}); if(r.ok) data=await r.json(); }catch(e){}
+    const local=read(STORE);
+  if(local){ try{ const d=JSON.parse(local); if(Array.isArray(d)) data=d; }catch(e){} }
+  DATA = Array.isArray(data)?data:[];
+  await scenReady;
+  rebuildFilters(); render();
+  goAdmin(location.hash==='#admin');
+  openFromHash();
+})();
+
+</script>
+</body>
+</html>

@@ -5,7 +5,7 @@
 - 3D scan view (PlayCanvas) aligned to the model
 - High-detail servers on a workbench; assembly order and set-aside parts
 - Seven fault-finding scenarios with hints, mistakes, critical errors and debriefs
-- Multi-room portal (`rooms/`, `room.json`, shared viewer)
+- Site restructured like the ATU Library Design Archive: hub, campus catalogues, Manage rooms editor, Scenarios section
 - Combined view: scanned room with the interactive models in its racks
 - AR (passthrough): tabletop, full size, aligned to the real racks
 - VR stage 1 (WebXR): room-scale, teleport, snap turn, controller and hand-pinch rays, wrist panel

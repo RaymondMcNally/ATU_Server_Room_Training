@@ -7,11 +7,11 @@ removed. The model rack frames and floor then act as invisible occluders in the 
 1. Export the device model volumes from the viewer (browser console, viewer open on the room):
      copy(JSON.stringify(__api.deviceBoxes()))
    and save as boxes.json.
-2. python3 tools/cut_shell.py scene.ply rooms/<id> boxes.json shell.ply
+2. python3 tools/cut_shell.py scene.ply models/<campus>/<room> boxes.json shell.ply
 3. Convert and unpack (PlayCanvas splat-transform):
      splat-transform shell.ply shell_full.sog
      splat-transform shell.ply -d 1900000 shell_light.ply && splat-transform shell_light.ply shell.sog
-   unzip each .sog into rooms/<id>/shell_full/ and rooms/<id>/shell/, and add "shell" to room.json "scan".
+   unzip each .sog into models/<campus>/<room>/shell_full/ and models/<campus>/<room>/shell/, and add "shell" to room.json "scan".
 """
 import sys, json, numpy as np
 src, room_dir, boxes_path, out_path = sys.argv[1:5]

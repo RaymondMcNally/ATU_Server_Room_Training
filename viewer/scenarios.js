@@ -32,7 +32,7 @@ const stamp = () => { const d = new Date(); return d.toLocaleDateString('en-IE')
 // setup(r, ctx) → { targets:[device], faults:[[device, faults]], ticket, stages:[[{dev,ev,arg}]], hints:[3], debrief:[...], judge?(o,e,arg) }
 const SCENARIOS = [
   {
-    id: 'raid', title: 'Degraded RAID array', level: 'Beginner', mins: 5,
+    id: 'raid', equipment: 'Servers', skill: 'Hot-swap a failed disk without data loss', title: 'Degraded RAID array', level: 'Beginner', mins: 5,
     blurb: 'A disk has failed in a server. Find the server and hot-swap the failed disk without losing data.',
     setup(r, c) {
       const t = pick(r, c.servers()); const d = t.userData.info;
@@ -52,7 +52,7 @@ const SCENARIOS = [
     },
   },
   {
-    id: 'psu', title: 'Power supply failure', level: 'Beginner', mins: 5,
+    id: 'psu', equipment: 'Servers', skill: 'Read PSU LEDs in the hot aisle and hot-swap the failed supply', title: 'Power supply failure', level: 'Beginner', mins: 5,
     blurb: 'A server has lost power redundancy. Find the failed power supply from the hot aisle and hot-swap it.',
     setup(r, c) {
       const t = pick(r, c.servers()); const d = t.userData.info; const i = Math.floor(r() * 2);
@@ -71,7 +71,7 @@ const SCENARIOS = [
     },
   },
   {
-    id: 'fan', title: 'Overheating server', level: 'Intermediate', mins: 8,
+    id: 'fan', equipment: 'Servers', skill: 'Diagnose overheating and replace a fan in the right order', title: 'Overheating server', level: 'Intermediate', mins: 8,
     blurb: 'A server reports a thermal warning. Open it up, find the failed fan and replace it.',
     setup(r, c) {
       const t = pick(r, c.servers()); const d = t.userData.info; const nf = d.height_u >= 2 ? 6 : 8; const i = Math.floor(r() * nf);
@@ -89,7 +89,7 @@ const SCENARIOS = [
     },
   },
   {
-    id: 'dimm', title: 'Memory errors', level: 'Intermediate', mins: 10,
+    id: 'dimm', equipment: 'Servers', skill: 'Safe shutdown, anti-static order of work, memory replacement', title: 'Memory errors', level: 'Intermediate', mins: 10,
     blurb: 'A server is logging memory errors. Plan a shutdown, open it and reseat the named memory module.',
     setup(r, c) {
       const t = pick(r, c.servers()); const d = t.userData.info;
@@ -110,7 +110,7 @@ const SCENARIOS = [
     },
   },
   {
-    id: 'ups', title: 'UPS battery alarm', level: 'Beginner', mins: 5,
+    id: 'ups', equipment: 'Power', skill: 'UPS alarms and battery replacement', title: 'UPS battery alarm', level: 'Beginner', mins: 5,
     blurb: 'One of the UPS units is alarming. Find it and replace the failed battery cartridge.',
     setup(r, c) {
       const t = pick(r, c.ups()); const d = t.userData.info;
@@ -128,7 +128,7 @@ const SCENARIOS = [
     },
   },
   {
-    id: 'patch', title: 'New network connection', level: 'Beginner', mins: 5,
+    id: 'patch', equipment: 'Network', skill: 'Patch a new connection from the patch panel to the switch', title: 'New network connection', level: 'Beginner', mins: 5,
     blurb: 'Patch a new desk outlet through to the switch named in a service request.',
     setup(r, c) {
       const pp = pick(r, c.patch()), sw = pick(r, c.switches());
@@ -152,7 +152,7 @@ const SCENARIOS = [
     },
   },
   {
-    id: 'link', title: 'Server lost its network', level: 'Intermediate', mins: 6,
+    id: 'link', equipment: 'Network', skill: 'Trace a lost link and reseat the connection', title: 'Server lost its network', level: 'Intermediate', mins: 6,
     blurb: 'A switch port has gone down. Find the physical cause and fix it without disturbing other connections.',
     setup(r, c) {
       const sw = pick(r, c.switches()); const n = sw.userData.info.type.includes('48') ? 48 : 24; const p = 1 + Math.floor(r() * n);
@@ -173,6 +173,9 @@ const SCENARIOS = [
 ];
 
 // ---------------------------------------------------------------- engine + UI
+// public catalogue of the scenarios, for the Scenarios section and the room pages
+export const SCENARIO_INFO = SCENARIOS.map(({ id, title, level, mins, blurb, equipment, skill }) => ({ id, title, level, mins, blurb, equipment, skill }));
+
 export function initScenarios(ctx) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const panel = document.createElement('div'); panel.id = 'scenBtnPanel'; document.body.append(panel);

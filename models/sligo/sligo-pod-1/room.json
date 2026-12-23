@@ -114,7 +114,6 @@
   ],
   "rotY": 0
  },
- "thumb": "thumb.jpg",
  "vrSpots": {
   "A": [
    2.05,
@@ -164,5 +163,6 @@
    ],
    "label": "right front corner of rack A5 (on the floor)"
   }
- }
+ },
+ "preview": "preview.sog"
 }

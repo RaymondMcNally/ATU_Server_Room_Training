@@ -1,14 +1,38 @@
 # ATU Server Rooms – virtual training rooms
 
-A portal of interactive server rooms for hands-on IT training. Each room is rebuilt from a 3D Gaussian
-Splat scan into a working model that students can explore in a browser or in VR.
+ATU's server and comms rooms, 3D-scanned and rebuilt as interactive training rooms, in the browser, in VR
+and in AR. The site uses the same structure, design and editing system as the ATU Library
+**Design Archive** (ATU_Digital_Archive): a hub, one catalogue per campus, and rooms added through a
+**Manage rooms** form that publishes straight to this repo. The extra section is **Scenarios**.
 
-**Live portal:** https://raymondmcnally.github.io/ATU_Server_Room_Training/
-**First room:** the Sligo contained pod (two rows of five 42U racks, XGRIDS PortalCam scan) –
-`viewer/?room=sligo-pod-1`
+**Live site:** https://raymondmcnally.github.io/ATU_Server_Room_Training/
 
 See [ROADMAP.md](ROADMAP.md) for what's planned and [docs/ADDING_A_ROOM.md](docs/ADDING_A_ROOM.md)
 to add another room.
+
+## Structure (as in the Design Archive)
+    index.html                     Hub: campus catalogues, live scan, intro, scenarios
+    sligo/  letterkenny/  galway/  Campus catalogues: index.html + projects.json (one entry per room)
+    scenarios/                     Scenarios section (reads the list from viewer/scenarios.js)
+    viewer/                        The room viewer: training model, scan, combined, bench, VR, AR, scenarios
+    models/<campus>/<room>/        A room: room.json, model, scans, preview.sog (made with tools/)
+    posters/<campus>/              Room thumbnails;  posters/scenarios/ scenario thumbnails
+    documents/<campus>/            PDFs attached to rooms (rack elevations, safety rules, lab sheets)
+    logo.png  lib/  tools/  docs/
+    Start Server Rooms (Mac).command / (Windows).bat, OPEN ME FIRST.txt   run it locally
+
+## Adding a room (per campus)
+1. Make the room folder with the tools (docs/ADDING_A_ROOM.md) and upload it to `models/<campus>/`.
+2. Open the campus page, click **Manage rooms** (or add `#admin` to the URL).
+3. Type the room folder name: the form finds its `room.json`, fills in racks, devices, capture details,
+   and loads the room so you can frame a thumbnail. Drop in a screenshot, tick the scenarios the room
+   supports, add notes and documents.
+4. **Publish live** (commits `projects.json`, thumbnails and PDFs to this repo; set it up once under
+   **Publish setup** with a fine-grained token, Contents: read and write, on this repo only) or
+   **Export for upload** and drag the zip's contents into the repo's Upload files page.
+
+The editor keeps its settings and token separate from the Design Archive's, so publishing here never
+touches the archive repo, even though both sites are on the same domain.
 
 ## VR (stage 1)
 Open the room in the **Meta Quest browser** and press **Enter VR** (WebXR).
@@ -68,37 +92,34 @@ room setup (Space Setup); without it, points land on the floor.
 - Toggle between the 3D models and the original scan, and show the scanned rear cabling.
 
 Device types and U positions were read from the scan and should be checked against the
-room's asset register (`rooms/sligo-pod-1/devices.json`).
+room's asset register (`models/sligo/sligo-pod-1/devices.json`).
 
 ## Running it
-It needs a web server (it will not run from a double-clicked file). Everything, including
-three.js, is in the repo, so it works offline.
+It needs a web server (it will not run from a double-clicked file). The rooms and the viewer
+are self-contained (three.js and PlayCanvas are in `lib/`); the hub's live scan and intro load three.js and
+fonts from CDNs, as the Design Archive's do.
 
 ```
 python3 -m http.server 8000 --bind 0.0.0.0
 ```
-Then open `http://<computer's IP>:8000` on any device on the network. WebXR needs HTTPS (or localhost),
+Or double-click **Start Server Rooms (Mac).command** / **(Windows).bat**. Then open
+`http://<computer's IP>:8000` on any device on the network. WebXR needs HTTPS (or localhost),
 so for headsets use the GitHub Pages site or another HTTPS server.
 
-## Files
-| Path | What it is |
+## Room folder files (`models/<campus>/<room>/`)
+| File | What it is |
 |---|---|
-| `index.html` | Portal: lists the rooms from `rooms/rooms.json` |
-| `viewer/index.html` | Shared room viewer (`?room=<id>`) |
-| `viewer/equipment.js` | Procedural rack equipment with interactive parts |
-| `viewer/scenarios.js` | Fault-finding scenarios |
-| `viewer/vr.js` | WebXR mode: teleport, snap turn, controller rays, wrist panel |
-| `rooms/rooms.json` | The list of rooms shown in the portal |
-| `rooms/<id>/room.json` | One room's settings: model files, scan, alignment matrix, camera views, VR spots |
-| `rooms/<id>/server_room.obj` / `.mtl` | Rack and device model (metres, Y up, one object per part) |
-| `rooms/<id>/server_room_devices.json` | Device list with positions, for Unity or other tools |
-| `rooms/<id>/devices.json` | Device list per rack (input to the build scripts) |
-| `rooms/<id>/*.jpg` | Textures taken from the scan, and the portal thumbnail |
-| `rooms/<id>/scan_full/`, `scan/` | Full and light scans (unpacked SOG: meta.json + WebP) |
-| `rooms/<id>/shell_full/`, `shell/` | The same scans with the modelled devices cut out, for the Combined view |
-| `lib/three/` | three.js r180 (MIT licence) |
-| `lib/playcanvas/` | PlayCanvas engine 2.25 for the scan view (MIT licence) |
-| `tools/` | Scripts that rebuild a room's model from its scan |
+| `room.json` | The room's settings: model files, scans, alignment matrix, camera views, VR/AR spots |
+| `server_room.obj` / `.mtl` | Rack and device model (metres, Y up, one object per part) |
+| `server_room_devices.json` | Device list with positions, for Unity or other tools |
+| `devices.json` | Device list per rack (input to the build scripts) |
+| `*.jpg` | Rack face textures taken from the scan |
+| `scan_full/`, `scan/` | Full and light scans (unpacked SOG: meta.json + WebP) |
+| `shell_full/`, `shell/` | The same scans with the modelled devices cut out, for the Combined view |
+| `preview.sog` | A small (about 3 MB) SOG **version 2** scan for the hub's live panel and intro |
+
+Other code: `viewer/equipment.js` (procedural equipment), `viewer/scenarios.js` (scenarios),
+`viewer/vr.js` (VR and AR), `lib/three/` (three.js r180), `lib/playcanvas/` (PlayCanvas 2.25), all MIT licence.
 
 ## Rebuilding after correcting the device list
 The scan itself (`scene.ply`, ~360 MB) is not stored here. With it in the working folder:
@@ -109,4 +130,4 @@ python3 tools/tex.py                    # renders the front/rear textures
 python3 tools/build_obj.py              # builds the OBJ + device JSON from devices.json
 ```
 Run from a working folder holding `scene.ply` and a copy of the room's `devices.json`; the scripts
-write to `model/` there. Copy the results into `rooms/<id>/`.
+write to `model/` there. Copy the results into `models/<campus>/<room>/`.

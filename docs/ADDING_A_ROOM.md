@@ -1,16 +1,17 @@
-# Adding a server room to the portal
+# Adding a server room
 
-Each room is a folder under `rooms/` plus one entry in `rooms/rooms.json`. The shared viewer
-(`viewer/?room=<id>`) reads everything else from the room's `room.json`.
+A room is a folder in `models/<campus>/` plus one entry in that campus's `projects.json`, which you add
+with the campus page's **Manage rooms** form, exactly as works are added to the Design Archive.
+The shared viewer (`viewer/index.html?room=<campus>/<room>`) reads everything else from the room's `room.json`.
 
 ## 1. Capture
 - Scan the room with an XGRIDS PortalCam or Lixel L3 (or any scanner that gives a Gaussian splat `.ply`).
   Walk both faces of every rack row and the hot aisle; slow passes close to the racks give readable labels.
-- Note the room name, campus and scan date.
+- Note the room name, campus, location and scan date. Check with the room's owners what may be shown publicly.
 
 ## 2. Prepare the splat
 - Convert to SOG for the web with PlayCanvas splat-transform:
-  `splat-transform scene.ply -V opacity,gt,0.05 scan.sog` (full) and a lighter copy with `-d 2200000`.
+  `splat-transform scene.ply scan.sog` (full) and a lighter copy with `-d 2200000`.
 - Unzip each `.sog` into a folder (`scan_full/`, `scan/`): `meta.json` + WebP images.
 
 ## 3. Align and measure (`tools/`)
@@ -31,19 +32,37 @@ Each room is a folder under `rooms/` plus one entry in `rooms/rooms.json`. The s
 - Follow the steps at the top of `tools/cut_shell.py` to cut the modelled devices out of the scan
   and add `scan.shell` to `room.json`. Without it, the Combined view uses the whole scan.
 
-## 7. Register the room
-Create `rooms/<id>/room.json` (copy `rooms/sligo-pod-1/room.json`):
+## 7. Preview scan for the home page
+- `python3 tools/make_preview.py scene.ply models/<campus>/<room>` crops the scan to the room, takes off
+  the ceiling and writes `preview.sog` (about 260,000 splats, 3 MB) and sets `"preview"` in `room.json`.
+- The hub reads **SOG version 2** only (like the Design Archive's). splat-transform 3.5 and later write
+  version 3, so the script uses splat-transform **3.4.2** for the final write
+  (`npm install @playcanvas/splat-transform@3.4.2`).
+
+## 8. room.json
+Copy `models/sligo/sligo-pod-1/room.json` and change:
 
 | Key | What it is |
 |---|---|
-| `name`, `campus`, `location`, `description`, `captured`, `scanner` | Shown in the portal and viewer |
+| `name`, `location`, `description`, `captured`, `scanner` | Read by Manage rooms to fill in the form |
 | `model.obj`, `model.mtl`, `model.devices` | The training model files |
 | `scan.full.dir`, `scan.light.dir`, `.mb` | Unpacked SOG folders and their download sizes |
+| `scan.shell` | The cut-out scans for the Combined view (optional) |
 | `scan.matrix` | 16 numbers, row-major: scan → model coordinates |
+| `preview` | `preview.sog`: the small scan for the home page |
 | `views` | Desktop camera positions `[[x,y,z],[targetX,targetY,targetZ]]` for the view buttons |
 | `vrStart`, `vrSpots` | Where VR users start and the teleport spots `[x,0,z,rotationY]` |
-| `ar.centre`, `ar.tableScale` | AR: the room point placed where the user points, and the tabletop scale |
-| `ar.alignA`, `ar.alignB` | AR: two floor points (`pos`) and how to find them in the real room (`label`), for lining up with the real racks |
 | `vrBounds` | `[minX,minZ,maxX,maxZ]` of open floor users may teleport to beyond the modelled floor |
+| `ar.centre`, `ar.tableScale` | AR: the room point placed where the user points, and the tabletop scale |
+| `ar.alignA`, `ar.alignB` | AR: two floor points (`pos`) and how to find them in the real room (`label`) |
 
-Add a `thumb.jpg` (about 1280×800) and an entry to `rooms/rooms.json`. The room then appears in the portal.
+## 9. Upload and add it to the catalogue
+- Upload the room folder to `models/<campus>/` in the repo (GitHub's Upload files page, or git).
+  Files over 100 MB can't go to GitHub: keep scans unpacked (each WebP is well under that).
+- Open the campus page → **Manage rooms** → type the folder name. The form checks the folder, fills in
+  racks, devices and capture details, and loads the room. Frame a view, screenshot it and drop it in as the
+  thumbnail; tick the scenarios the room supports; tick **Show in the home page intro** if it should be one
+  of the rooms the logo turns into. **Publish live** or **Export for upload**.
+- A new campus: copy a campus folder (e.g. `galway/`), change the `SITE` block and `MODELS_BASE` at the top
+  of its `index.html`, and add it to `CATALOGUES` and `INTRO_CATALOGUES` in the hub, and to `CAMPUSES` in
+  `scenarios/index.html`.

@@ -1,0 +1,37 @@
+[
+  {
+    "title": "Server room \u2013 contained pod",
+    "author": "Department of Computing",
+    "type": "Contained pod",
+    "year": "2026",
+    "studio": "ATU Sligo (building to be confirmed)",
+    "viewer": "sligo-pod-1",
+    "preview": "sligo-pod-1/preview.sog",
+    "scenarios": [
+      "raid",
+      "psu",
+      "fan",
+      "dimm",
+      "ups",
+      "patch",
+      "link"
+    ],
+    "poster": "../posters/sligo/sligo-pod-1.jpg",
+    "caption": "Two rows of five 42U racks in a contained pod, rebuilt from a PortalCam scan with 89 interactive devices.",
+    "notes": "A contained pod with two rows of five 42U racks: Dell EMC servers, switches, patch panels and UPS units. Every device is modelled with its hostname, service tag and fault lights, and the servers can be pulled out onto the workbench and taken apart. The 3D scan and the combined view show the room as captured.\n\nDevice types and positions were read from the scan and are to be confirmed against the room's asset register.",
+    "consent": true,
+    "xr": false,
+    "featured": true,
+    "intro": true,
+    "introUp": "-y",
+    "introTurn": 0,
+    "scale": "10",
+    "size": "89",
+    "materials": "Dell EMC servers, network switches, patch panels, UPS units",
+    "captured": "December 2026",
+    "method": "XGRIDS PortalCam",
+    "docs": [],
+    "docConsent": false,
+    "id": "sligo-pod-1"
+  }
+]
