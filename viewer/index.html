@@ -88,7 +88,7 @@
     <dt>Object</dt><dd id="iId" style="font-family:ui-monospace,monospace;font-size:12px"></dd>
   </dl>
   <div class="row">
-    <button id="bSlide">Slide out</button><button id="bIso">Isolate rack</button><button id="bClose">Close</button>
+    <button id="bEaster" style="display:none"></button><button id="bSlide">Slide out</button><button id="bIso">Isolate rack</button><button id="bClose">Close</button>
   </div>
   <div id="hands" style="display:none">
     <div class="row"><button id="bBench">Work on bench</button><button id="bTurn" style="display:none">Turn around</button></div>
@@ -120,6 +120,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {build,partOf} from './equipment.js';
 import {initScenarios} from './scenarios.js';
 import {initVR} from './vr.js';
+import {initEaster} from './easter.js';
 
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
@@ -403,13 +404,18 @@ function select(o,focus=false){
   document.getElementById('iSize').textContent=`${(d.size[0]*1000)|0} × ${(d.size[1]*1000)|0} × ${(d.size[2]*1000)|0} mm`;
   document.getElementById('iId').textContent=d.id;
   document.getElementById('bSlide').textContent=o.userData.target>0?'Push in':'Slide out';
-  info.style.display='block'; updHands();
+  info.style.display='block'; updHands(); syncEgg();
   if(focus){
     const c=new THREE.Vector3(...d.center), n=new THREE.Vector3(...d.front_normal);
     goView(c.clone().addScaledVector(n,1.3).add(new THREE.Vector3(0.25,0.25,0)).toArray(),c.toArray());
   }
 }
 document.getElementById('bClose').onclick=()=>select(null);
+// easter egg (room.json "easterEgg"): open the box
+let egg=null;
+const bEaster=document.getElementById('bEaster');
+function syncEgg(){ const on=!!(egg&&sel&&egg.isEgg(sel)); bEaster.style.display=on?'':'none'; if(on){ bEaster.textContent=egg.label(); bEaster.disabled=egg.busy(); } }
+bEaster.onclick=()=>{ egg?.toggle(); syncEgg(); };
 document.getElementById('bSlide').onclick=()=>{
   if(!sel) return; if(bench===sel){fromBench();return;} const d=sel.userData.info;
   sel.userData.target=sel.userData.target>0?0:Math.min(0.55,d.size[2]*0.75); sel.userData.liftTarget=0;
@@ -470,6 +476,7 @@ renderList();
 const clock=new THREE.Clock(); const tmp=new THREE.Vector3();
 renderer.setAnimationLoop(()=>{
   const dt=Math.min(clock.getDelta(),0.05);
+  egg?.update(dt);
   if(fly&&!renderer.xr.isPresenting){fly.s=Math.min(1,fly.s+dt/0.9); const k=fly.s<.5?2*fly.s*fly.s:1-Math.pow(-2*fly.s+2,2)/2;
     camera.position.lerpVectors(fly.p0,fly.p1,k); controls.target.lerpVectors(fly.t0,fly.t1,k); if(fly.s>=1) fly=null;}
   for(const o of devices){const u=o.userData; if(Math.abs(u.out-u.target)>1e-4||Math.abs(u.lift-u.liftTarget)>1e-4){
@@ -482,7 +489,8 @@ renderer.setAnimationLoop(()=>{
   if(!renderer.xr.isPresenting) controls.update(); syncScanCamera(); renderer.render(scene,camera);
 });
 scen=initScenarios({room:{path:ROOM_PATH,name:room.name},modelled, rebuild, fromBench, select:(o,f)=>select(o,f), toast, view:v=>goView(...V[v]), listChanged:()=>renderList(document.getElementById('q').value)});
-vr=initVR({renderer,scene,camera,controls,room,scen,toast,
+egg=initEaster({scene,room,devices,toast,changed:()=>{ syncEgg(); vr?.refresh?.(); }});
+vr=initVR({renderer,scene,camera,controls,room,scen,toast,egg,
   getSel:()=>sel, getBench:()=>bench, select:o=>select(o), click:id=>document.getElementById(id).click(),
   pickPartRay:r=>pickPartRay(r), lastHit:()=>lastHit, pickDeviceRay:r=>pickDeviceRay(r),
   clickPart:(p,hit)=>active(bench||sel).click(p,hit), floorTargets:()=>[root],

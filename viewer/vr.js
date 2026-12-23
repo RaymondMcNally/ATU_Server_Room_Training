@@ -184,6 +184,7 @@ export function initVR(ctx) {
           if (onBench) button(o.userData.model.spinT ? 'Turn to front' : 'Turn around', 326, y, 290, 64, () => ctx.click('bTurn'));
           y += 76;
         }
+        if (ctx.egg?.isEgg(o)) { button(ctx.egg.label(), 24, y, 290, 64, () => { if (!ctx.egg.busy()) ctx.egg.toggle(); }); y += 76; }
         button('Deselect', 24, y, 290, 60, () => ctx.select(null)); y += 74;
       } else {
         g.fillStyle = '#b8c2cf'; g.font = '24px system-ui,sans-serif';

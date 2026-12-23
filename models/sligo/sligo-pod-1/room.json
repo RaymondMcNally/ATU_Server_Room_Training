@@ -164,5 +164,36 @@
    "label": "right front corner of rack A5 (on the floor)"
   }
  },
- "preview": "preview.sog"
+ "preview": "preview.sog",
+ "easterEgg": {
+  "device": "LOOSE_A5_Box",
+  "name": "Ray",
+  "seconds": 30,
+  "roam": [
+   [
+    -0.8,
+    3.95,
+    5.0,
+    5.0
+   ],
+   [
+    -0.9,
+    -1.2,
+    0.0,
+    5.0
+   ],
+   [
+    4.22,
+    -1.2,
+    5.0,
+    5.0
+   ],
+   [
+    -0.8,
+    -1.2,
+    5.0,
+    0.02
+   ]
+  ]
+ }
 }
