@@ -1,0 +1,133 @@
+{
+ "id": "sligo-pod-1",
+ "name": "Server room \u2013 contained pod",
+ "campus": "ATU Sligo",
+ "location": "Two rows of five 42U racks, hot-aisle containment",
+ "description": "Training model of a contained server pod, rebuilt from an XGRIDS PortalCam Gaussian-splat scan. 89 interactive devices and seven fault-finding scenarios.",
+ "captured": "December 2026",
+ "scanner": "XGRIDS PortalCam",
+ "model": {
+  "obj": "server_room.obj",
+  "mtl": "server_room.mtl",
+  "devices": "server_room_devices.json"
+ },
+ "scan": {
+  "full": {
+   "dir": "scan_full",
+   "mb": 70
+  },
+  "light": {
+   "dir": "scan",
+   "mb": 26
+  },
+  "matrix": [
+   0.998198,
+   0.003419,
+   -0.059914,
+   11.7,
+   0.003803,
+   -0.999973,
+   0.006289,
+   0.20397,
+   -0.059891,
+   -0.006506,
+   -0.998184,
+   -1.7,
+   0,
+   0,
+   0,
+   1
+  ]
+ },
+ "views": {
+  "A": [
+   [
+    2.05,
+    1.55,
+    6.6
+   ],
+   [
+    2.05,
+    1.0,
+    3.6
+   ]
+  ],
+  "B": [
+   [
+    2.1,
+    1.55,
+    -2.7
+   ],
+   [
+    2.1,
+    1.0,
+    0.3
+   ]
+  ],
+  "aisle": [
+   [
+    -0.6,
+    1.6,
+    2.0
+   ],
+   [
+    2.2,
+    1.0,
+    2.0
+   ]
+  ],
+  "over": [
+   [
+    6.4,
+    4.6,
+    7.0
+   ],
+   [
+    2.05,
+    0.8,
+    2.0
+   ]
+  ]
+ },
+ "viewNames": {
+  "A": "Row A",
+  "B": "Row B",
+  "aisle": "Hot aisle",
+  "over": "Overview"
+ },
+ "vrStart": {
+  "pos": [
+   2.05,
+   0,
+   4.9
+  ],
+  "rotY": 0
+ },
+ "thumb": "thumb.jpg",
+ "vrSpots": {
+  "A": [
+   2.05,
+   0,
+   4.9,
+   0
+  ],
+  "B": [
+   2.1,
+   0,
+   -0.9,
+   3.14159
+  ],
+  "aisle": [
+   -0.35,
+   0,
+   1.99,
+   -1.5708
+  ]
+ },
+ "vrBounds": [
+  -1.4,
+  -1.8,
+  5.7,
+  5.6
+ ]
+}

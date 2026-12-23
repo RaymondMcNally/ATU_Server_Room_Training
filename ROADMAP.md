@@ -1,0 +1,20 @@
+# Roadmap
+
+## Done
+- Interactive training model of the Sligo contained pod (88 devices) from a PortalCam scan
+- 3D scan view (PlayCanvas) aligned to the model
+- High-detail servers on a workbench; assembly order and set-aside parts
+- Seven fault-finding scenarios with hints, mistakes, critical errors and debriefs
+- Multi-room portal (`rooms/`, `room.json`, shared viewer)
+- VR stage 1 (WebXR): room-scale, teleport, snap turn, controller and hand-pinch rays, wrist panel
+
+## Next
+- [ ] Test VR stage 1 on Quest 3 in the XR room; tune panel position, ray length, text size
+- [ ] Merge static rack geometry to raise VR frame rate
+- [ ] VR stage 2: grab-and-place parts by hand, physical buttons, mixed-reality passthrough placement
+- [ ] VR stage 3: shared multi-user sessions over the XR room VLAN, instructor view and projector mirror
+- [ ] 3D scan in VR (PlayCanvas WebXR viewer or a lighter in-scene splat)
+- [ ] Exact device models once the computing lecturers confirm makes and models
+- [ ] More scenarios (switch PSU, blade swap, cable tracing, labelling audit)
+- [ ] Scenario results log for lecturers (export per student)
+- [ ] Second server room (L3 scan trial)

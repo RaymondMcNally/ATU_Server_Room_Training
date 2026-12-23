@@ -1,0 +1,17 @@
+{
+ "rooms": [
+  {
+   "id": "sligo-pod-1",
+   "name": "Server room \u2013 contained pod",
+   "campus": "ATU Sligo",
+   "location": "Two rows of five 42U racks, hot-aisle containment",
+   "description": "Training model of a contained server pod, rebuilt from an XGRIDS PortalCam Gaussian-splat scan. 89 interactive devices and seven fault-finding scenarios.",
+   "captured": "December 2026",
+   "scanner": "XGRIDS PortalCam",
+   "thumb": "thumb.jpg",
+   "racks": 10,
+   "devices": 89,
+   "scenarios": 7
+  }
+ ]
+}

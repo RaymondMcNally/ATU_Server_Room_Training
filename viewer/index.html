@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ATU Server Room – Interactive Rack Model</title>
+<meta name="claude:search" content="An interactive 3D model of a server room pod with two rows of five racks, rebuilt from a 3D scan. Tap any server, switch or UPS to see its rack and U position and slide it out on its rails, or browse a searchable device list. Dark 3D viewer with orbit controls, row and hot-aisle viewpoints and a toggle for the scanned rear cabling. A digital-twin style training model.">
+<meta name="color-scheme" content="dark">
+<style>
+  :root{--bg:#0d1014;--panel:#161b22ee;--line:#2a313b;--ink:#e8ecf1;--mute:#8b96a5;--acc:#3d8bff;--acc2:#ffb020}
+  *{box-sizing:border-box}
+  html{background:var(--bg)} html,body{margin:0;height:100%;color:var(--ink);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+  #c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  header{position:fixed;top:0;left:0;right:0;padding:10px 14px calc(10px) 14px;padding-top:max(10px,env(safe-area-inset-top));
+    display:flex;align-items:center;gap:10px;background:linear-gradient(#0d1014f0,#0d101400);pointer-events:none}
+  header h1{font-size:15px;font-weight:600;margin:0;letter-spacing:.2px}
+  header .sub{color:var(--mute);font-size:12px}
+  header>*{pointer-events:auto}
+  .grow{flex:1}
+  button{font:inherit;color:var(--ink);background:#1f2630;border:1px solid var(--line);border-radius:8px;padding:7px 11px;cursor:pointer}
+  button:hover{border-color:#3a4552}
+  button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  #views{position:fixed;left:12px;bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:6px;flex-wrap:wrap;max-width:60vw}
+  #info{position:fixed;right:12px;bottom:max(12px,env(safe-area-inset-bottom));width:min(340px,calc(100vw - 24px));background:var(--panel);
+    border:1px solid var(--line);border-radius:12px;padding:14px;backdrop-filter:blur(6px);display:none}
+  #info h2{margin:0 0 2px;font-size:16px}
+  #info .k{color:var(--mute);font-size:12px}
+  #info dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:10px 0 12px}
+  #info dt{color:var(--mute)} #info dd{margin:0}
+  #info .row{display:flex;gap:6px;flex-wrap:wrap}
+  #info .note{margin-top:10px;font-size:11.5px;color:var(--mute)}
+  #list{position:fixed;top:56px;right:12px;bottom:12px;width:min(300px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;display:none;flex-direction:column;backdrop-filter:blur(6px)}
+  #list input{margin:10px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0f141a;color:var(--ink);font:inherit}
+  #list .items{overflow:auto;padding:0 6px 10px}
+  #list .rk{color:var(--acc2);font-weight:600;font-size:12px;margin:10px 6px 4px}
+  #list .it{padding:6px 8px;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+  #list .it:hover,#list .it.sel{background:#243042}
+  #list .it span:last-child{color:var(--mute);font-size:12px;white-space:nowrap}
+  #tip{position:fixed;pointer-events:none;background:#000c;border:1px solid var(--line);padding:4px 8px;border-radius:6px;font-size:12px;display:none}
+  #hands{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+  #task ol{margin:8px 0 0;padding-left:20px} #task li{margin:3px 0;color:var(--mute)} #task li.done{color:#5fd38a;text-decoration:line-through}
+  #task b{color:var(--acc2)} .fault{color:var(--acc2);font-size:13px;margin-top:2px}
+  #tasks{position:fixed;top:56px;right:12px;width:min(320px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:12px;display:none;padding-bottom:8px;backdrop-filter:blur(6px)}
+  #tasks .rk{color:var(--acc2);font-weight:600;font-size:12px}
+  #tasks .tk{padding:8px 12px;border-top:1px solid var(--line)} #tasks .tt{font-weight:600} #tasks .ts{color:var(--mute);font-size:12.5px;margin:2px 0 6px}
+  .seg{display:inline-flex;margin-right:8px} .seg button{border-radius:0} .seg button:first-child{border-radius:8px 0 0 8px} .seg button:last-child{border-radius:0 8px 8px 0;border-left:0}
+  #sload{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#101820f2;border:1px solid var(--line);padding:12px 18px;border-radius:10px;display:none}
+  body:not(.scan) #bQ{display:none}
+  body.scan #bModel,body.scan #bCab,body.scan #hands,body.scan #bSlide,body.scan #bIso{display:none!important}
+  #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#101820f2;border:1px solid var(--acc);padding:8px 14px;border-radius:10px;display:none;font-size:13.5px;max-width:90vw;text-align:center}
+  #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute)}
+  @media (max-width:640px){#views{max-width:100vw;right:12px} #info{bottom:64px} header .sub{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load">Loading model…</div>
+<header>
+  <div><h1><a href="../" style="color:var(--mute);text-decoration:none;font-weight:500">ATU Server Rooms</a> · <span id="roomName">Rack Model</span></h1><div class="sub">Built from a PortalCam 3D scan · switch between the training model and the scan; tap any device to inspect it</div></div>
+  <div class="grow"></div>
+  <button id="bModel" class="on" title="Switch between 3D equipment models and the original scan">3D models</button>
+  <button id="bQ" title="Switch between the full-detail scan and a lighter copy for phones and headsets">Scan: Full detail</button>
+  <button id="bCab" title="Show the scanned rear cabling (hides the backs of the modelled equipment)">Cabling</button>
+  <button id="bVR" style="display:none" class="on" title="Enter VR (Quest browser or other WebXR headset)">Enter VR</button>
+  <button id="bTasks">Scenarios</button>
+  <button id="bList">Devices</button>
+</header>
+<div id="views">
+  <span class="seg"><button id="vModel" class="on">Training model</button><button id="vScan">3D scan</button></span>
+  <button data-v="A">Row A</button><button data-v="B">Row B</button><button data-v="aisle">Hot aisle</button><button data-v="over">Overview</button>
+</div>
+<div id="info">
+  <div class="k" id="iRack"></div>
+  <h2 id="iType"></h2><div class="fault" id="iFault"></div>
+  <dl>
+    <dt>Hostname</dt><dd id="iHost"></dd>
+    <dt>Position</dt><dd id="iU"></dd>
+    <dt>Size</dt><dd id="iSize"></dd>
+    <dt>Object</dt><dd id="iId" style="font-family:ui-monospace,monospace;font-size:12px"></dd>
+  </dl>
+  <div class="row">
+    <button id="bSlide">Slide out</button><button id="bIso">Isolate rack</button><button id="bClose">Close</button>
+  </div>
+  <div id="hands" style="display:none">
+    <div class="row"><button id="bBench">Work on bench</button><button id="bTurn" style="display:none">Turn around</button></div>
+    <div id="task"></div>
+  </div>
+  <div class="note">Device type read from the scan (bezels, logos, U height). Confirm against the room's asset register.</div>
+</div>
+<div id="list"><input id="q" placeholder="Search hostname, service tag, type or rack (e.g. atu-db01, UPS, B4)"><div class="items" id="items"></div></div>
+<div id="tip"></div>
+<div id="toast"></div>
+<div id="sload"></div>
+
+<script>
+// Show start-up errors on the page instead of hanging on "Loading model…"
+addEventListener('error',e=>{const l=document.getElementById('load'); if(l) l.textContent='Could not start the viewer: '+(e.message||e.error);});
+addEventListener('unhandledrejection',e=>{const l=document.getElementById('load'); if(l) l.textContent='Could not start the viewer: '+(e.reason&&e.reason.message||e.reason);});
+</script>
+<script type="importmap">
+{"imports":{"three":"../lib/three/three.module.js",
+ "three/addons/":"../lib/three/addons/",
+ "playcanvas":"../lib/playcanvas/playcanvas.mjs"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
+import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {build,partOf} from './equipment.js';
+import {initScenarios} from './scenarios.js';
+import {initVR} from './vr.js';
+
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0d1014);
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer),0.04).texture;
+const camera=new THREE.PerspectiveCamera(55,1,0.02,60);
+const controls=new OrbitControls(camera,canvas); controls.enableDamping=true; controls.maxDistance=14; controls.minDistance=0.3;
+scene.add(new THREE.HemisphereLight(0xdfe8ff,0x2a2a30,1.6));
+const dl=new THREE.DirectionalLight(0xffffff,0.8); dl.position.set(2,5,3); scene.add(dl);
+const dl2=new THREE.DirectionalLight(0xffffff,0.5); dl2.position.set(-2,4,-3); scene.add(dl2);
+
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+addEventListener('resize',resize); resize();
+
+// ---- which room: viewer/?room=<id> loads rooms/<id>/room.json
+const ROOM_ID=(new URLSearchParams(location.search).get('room')||'sligo-pod-1').replace(/[^a-z0-9_-]/gi,'');
+const ROOM_DIR=`../rooms/${ROOM_ID}/`;
+const room=await (await fetch(ROOM_DIR+'room.json')).json();
+document.title=`${room.name} · ATU Server Rooms`;
+document.getElementById('roomName').textContent=room.name;
+const meta=await (await fetch(ROOM_DIR+room.model.devices)).json();
+const byId=Object.fromEntries(meta.devices.map(d=>[d.id,d]));
+const mtl=await new MTLLoader().setPath(ROOM_DIR).loadAsync(room.model.mtl); mtl.preload();
+for(const [n,m] of Object.entries(mtl.materials)){
+  if(m.map){m.map.colorSpace=THREE.SRGBColorSpace;m.map.anisotropy=8;}
+  if(n.startsWith('rear_')){m.transparent=false;m.alphaTest=0.45;m.side=THREE.DoubleSide;}
+  if(n==='invisible'){m.visible=false;}
+  m.shininess=8;
+}
+const root=await new OBJLoader().setMaterials(mtl).setPath(ROOM_DIR).loadAsync(room.model.obj);
+scene.add(root);
+document.getElementById('load').remove();
+
+const devices=[], cabling=[], racks={};
+root.traverse(o=>{
+  if(!o.isMesh) return;
+  if(o.name.startsWith('DEV_')||o.name.startsWith('LOOSE_')){
+    o.material=(Array.isArray(o.material)?o.material:[o.material]).map(m=>m.clone());
+    o.userData={info:byId[o.name],home:o.position.clone(),out:0,target:0,lift:0,liftTarget:0};
+    devices.push(o);
+  }
+  if(o.name.startsWith('CABLING_')) cabling.push(o);
+  const rk=(o.name.match(/_(A\d|B\d)/)||[])[1]; if(rk)(racks[rk]??=[]).push(o);
+});
+
+// ---- procedural 3D equipment models ----
+// Hostnames and service tags (what students read off labels and look up in the Devices list)
+{ const roles=['web','app','db','file','vm','mail','dc','bkp','mon','dev','lab','print'];
+  const ch='0123456789BCDFGHJKLMNPQRSTVWXYZ'; let k=0;
+  const sorted=[...devices].sort((a,b)=>a.name.localeCompare(b.name));
+  for(const o of sorted){ const d=o.userData.info, t=d.type.toLowerCase(), r=d.rack.toLowerCase();
+    let hsh=0; for(const c of d.id) hsh=(hsh*31+c.charCodeAt(0))>>>0;
+    d.serviceTag=Array.from({length:7},(_,i)=>ch[(hsh>>>(i*4))%ch.length]).join('');
+    if(t.includes('server')){ d.hostname=`atu-${roles[k%roles.length]}${String(Math.floor(k/roles.length)+1).padStart(2,'0')}`; k++; }
+    else if(t.includes('patch panel')) d.hostname=`pp-${r}-u${d.u_bottom}`;
+    else if(t.includes('switch')) d.hostname=`sw-${r}-u${d.u_bottom}`;
+    else if(t.includes('battery')) d.hostname=`ups-${r}-bp`;
+    else if(t.includes('ups')) d.hostname=`ups-${r}`;
+    d.power=true; } }
+const HINTS={server:'Tap parts: bezel, information tag, drives, top cover, then air shroud, fans, risers, heatsinks and memory; power supplies at the rear. Removed parts sit on the bench – tap them to refit.',switch:'Tap a port to patch or unpatch it; the power supply pulls out at the rear.',
+ patch:'Tap a port to patch or unpatch it.',ups:'Tap the front bezel, then the battery cartridges.',battery:'Tap the front bezel, then the battery cartridges.',
+ enclosure:'Tap a blade to pull it out; power supplies pull out at the rear.',appliance:'Tap the top cover, then the module inside.',shelf:'Tap a device to lift it off the shelf.'};
+const modelled=[]; let modelsOn=true, bench=null, outline=null;
+const bModel=document.getElementById('bModel');
+for(const o of devices){
+  const d=o.userData.info;
+  const emit=(e,arg)=>taskEvent(o,e,arg);
+  const model=build(d,{emit}); if(!model) continue;
+  const n=d.front_normal[2], holder=new THREE.Group(), inner=new THREE.Group();
+  holder.position.set(d.center[0], d.center[1]-d.size[1]/2, d.center[2]);
+  inner.position.z=d.size[2]/2;
+  const baseRot=n<0?Math.PI:0; holder.rotation.y=baseRot;
+  inner.add(model.group); holder.add(inner); o.add(holder);
+  o.userData.model={holder:inner,pivot:holder,baseRot,spin:0,spinT:0,model,detail:null,emit,kind:model.kind}; modelled.push(o);
+}
+// rebuild a device's model after its faults change (scenario start / reset)
+function rebuild(o){
+  const M=o.userData.model; if(!M) return;
+  if(bench===o) fromBench();
+  M.holder.remove(M.model.group); if(M.detail){ M.holder.remove(M.detail.group); M.detail=null; }
+  M.model=build(o.userData.info,{emit:M.emit}); M.holder.add(M.model.group);
+}
+const active=o=>{const M=o?.userData.model; return M?(M.detail&&bench===o?M.detail:M.model):null;};
+function applyModels(){ for(const o of modelled){ o.material.forEach(m=>m.visible=!modelsOn); o.userData.model.holder.visible=modelsOn; } }
+applyModels();
+bModel.onclick=()=>{ if(bench) fromBench(); modelsOn=!modelsOn; bModel.classList.toggle('on',modelsOn); applyModels(); updHands(); };
+function setOutline(o){
+  if(outline){ outline.parent?.remove(outline); outline.geometry.dispose(); outline=null; }
+  if(!o) return; const d=o.userData.info;
+  outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(d.size[0]+0.012,d.size[1]+0.008,d.size[2]+0.012)),new THREE.LineBasicMaterial({color:0x3d8bff}));
+  outline.userData.dev=o; scene.add(outline);
+}
+const toastEl=document.getElementById('toast'); let toastT=0;
+function toast(m){ vr?.notify(m); toastEl.textContent=m; toastEl.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>toastEl.style.display='none',2800); }
+let scen=null, vr=null;
+function taskEvent(o,e,arg){ scen?.onEvent(o,e,arg); updHands(); }
+function updHands(){
+  const el=document.getElementById('hands'), M=sel?.userData.model;
+  if(!M||!modelsOn||viewMode==='scan'){ el.style.display='none'; return; }
+  el.style.display='block';
+  document.getElementById('bBench').textContent= bench===sel?'Return to rack':'Work on bench';
+  document.getElementById('bTurn').style.display= bench===sel?'':'none';
+  document.getElementById('bTurn').textContent= M.spinT?'Turn to front':'Turn around';
+  const hint=(bench===sel||M.kind==='switch'||M.kind==='patch')?HINTS[M.kind]:(M.kind==='server'?'The power button is on the right of the front panel. Put it on the bench to open it up and work on its parts.':'Put it on the bench to open it up and work on its parts.');
+  document.getElementById('task').innerHTML=`<div class="note" style="margin-top:10px">${hint}</div>`;
+}
+// bench: slide the device out and lift it to working height on a trolley
+const BENCH_OUT=0.95, BENCH_Y=0.92, BENCH_TOP=BENCH_Y+0.002;
+function toBench(o){
+  if(bench&&bench!==o) fromBench();
+  const M=o.userData.model; if(!M) return;
+  if(M.model.benchDetail&&!M.detail){ M.detail=build(o.userData.info,{detail:true,emit:M.emit}); M.holder.add(M.detail.group); }
+  if(M.detail){ M.model.group.visible=false; M.detail.group.visible=true; }
+  const d=o.userData.info, n=new THREE.Vector3(...d.front_normal), bottom=d.center[1]-d.size[1]/2;
+  o.userData.target=BENCH_OUT; o.userData.liftTarget=BENCH_TOP-bottom; bench=o;
+  trolley.position.set(d.center[0],0,d.center[2]+n.z*BENCH_OUT); trolley.rotation.y=n.z<0?Math.PI:0; trolley.visible=true;
+  const c=new THREE.Vector3(d.center[0],BENCH_Y+d.size[1]/2,d.center[2]).addScaledVector(n,BENCH_OUT);
+  const k=0.85+d.size[1]*1.4;
+  goView(c.clone().addScaledVector(n,k).add(new THREE.Vector3(0.15,0.75+d.size[1]*0.6,0)).toArray(), c.clone().add(new THREE.Vector3(0,-0.02,0)).addScaledVector(n,-0.2).toArray());
+  document.getElementById('bSlide').textContent='Push in';
+  updHands(); taskEvent(o,'to_bench');
+}
+function fromBench(){
+  const o=bench; if(!o) return; const M=o.userData.model;
+  if(M.detail){ M.detail.reset(); M.detail.group.visible=false; M.model.group.visible=true; }
+  M.spinT=0; o.userData.target=0; o.userData.liftTarget=0; bench=null; trolley.visible=false;
+  document.getElementById('bSlide').textContent='Slide out'; updHands(); taskEvent(o,'return_rack');
+}
+document.getElementById('bTurn').onclick=()=>{ if(!bench) return; const M=bench.userData.model; M.spinT=M.spinT?0:1; updHands(); };
+document.getElementById('bBench').onclick=()=>{ if(!sel) return; if(bench===sel) fromBench(); else toBench(sel); };
+// service trolley (top at bench height)
+const trolley=new THREE.Group(); trolley.visible=false; scene.add(trolley);
+{ const m=new THREE.MeshStandardMaterial({color:0x5a6270,metalness:.6,roughness:.4});
+  const mat=new THREE.MeshStandardMaterial({color:0x2a3a4a,roughness:.85});
+  const top=new THREE.Mesh(new THREE.BoxGeometry(1.56,0.03,0.98),m); top.position.y=BENCH_Y-0.015; trolley.add(top);
+  const pad=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.002,0.92),mat); pad.position.y=BENCH_Y+0.001; trolley.add(pad);
+  const shelf=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.02,0.9),m); shelf.position.y=0.22; trolley.add(shelf);
+  for(const x of[-0.75,0.75])for(const z of[-0.46,0.46]){const l=new THREE.Mesh(new THREE.BoxGeometry(0.035,BENCH_Y-0.03,0.035),m);l.position.set(x,(BENCH_Y-0.03)/2,z);trolley.add(l);} }
+// ---- 3D scan view: the Gaussian splat rendered by PlayCanvas (the SuperSplat engine) ----
+// PlayCanvas draws the scan on its own canvas underneath; this three.js canvas stays on top, transparent,
+// so tapping devices and the selection outline still work. The PlayCanvas camera copies the three.js camera.
+// Matrix taking the scan's own coordinates into the model's (levelled floor, rows along X, metres).
+const SPLAT_M=new THREE.Matrix4().set(...room.scan.matrix);
+const SCANS={full:{dir:ROOM_DIR+room.scan.full.dir,mb:room.scan.full.mb,label:'Full detail'},light:{dir:ROOM_DIR+room.scan.light.dir,mb:room.scan.light.mb,label:'Light'}};
+const lowEnd=/Quest|OculusBrowser|Android|iPhone|iPad/i.test(navigator.userAgent)||(navigator.deviceMemory&&navigator.deviceMemory<=4);
+let scanQ=lowEnd?'light':'full';
+try{ const s=localStorage.getItem('scanQ'); if(s&&SCANS[s]) scanQ=s; }catch(e){}
+let viewMode='model', pcApp=null, pcCam=null, PC=null, pcCanvas=null;
+const scanEnt={}, scanLoading={};
+const sload=document.getElementById('sload');
+function scanFail(stage,e){
+  const msg=(e&&(e.message||String(e)))||'unknown error';
+  sload.innerHTML=''; const t=document.createElement('div'); t.textContent=`Could not load the scan (${stage}): ${msg}`;
+  const b=document.createElement('button'); b.textContent='Back to training model'; b.style.marginTop='10px'; b.onclick=()=>{ sload.style.display='none'; setMode('model'); };
+  sload.append(t,b); sload.style.display='block';
+}
+async function startPlayCanvas(){
+  if(pcApp) return;
+  PC=await import('playcanvas');
+  const c=pcCanvas=document.createElement('canvas'); c.id='pc';
+  c.style.cssText='position:fixed;inset:0;width:100%;height:100%;display:none;z-index:-1';
+  document.body.insertBefore(c,canvas);
+  pcApp=new PC.Application(c,{graphicsDeviceOptions:{antialias:false,alpha:false}});
+  pcApp.graphicsDevice.maxPixelRatio=Math.min(devicePixelRatio,2);
+  pcApp.setCanvasFillMode(PC.FILLMODE_FILL_WINDOW); pcApp.setCanvasResolution(PC.RESOLUTION_AUTO);
+  addEventListener('resize',()=>pcApp.resizeCanvas());
+  pcCam=new PC.Entity('camera');
+  pcCam.addComponent('camera',{clearColor:new PC.Color(0.051,0.063,0.078),fov:camera.fov,nearClip:camera.near,farClip:camera.far});
+  pcApp.root.addChild(pcCam);
+  pcApp.start();
+}
+function loadScan(q){
+  if(scanLoading[q]) return scanLoading[q];
+  const S=SCANS[q], t0=performance.now();
+  sload.textContent=`Loading scan (${S.label.toLowerCase()}, ${S.mb} MB)…`; sload.style.display='block';
+  const tick=setInterval(()=>{ if(sload.style.display==='block'&&!sload.querySelector('button')) sload.textContent=`Loading scan (${S.label.toLowerCase()}, ${S.mb} MB)… ${Math.round((performance.now()-t0)/1000)} s`; },1000);
+  scanLoading[q]=(async()=>{
+    await startPlayCanvas();
+    const asset=new PC.Asset('scan-'+q,'gsplat',{url:S.dir+'/meta.json'});
+    pcApp.assets.add(asset);
+    await new Promise((res,rej)=>{ asset.once('load',res); asset.once('error',err=>rej(new Error(err))); pcApp.assets.load(asset); });
+    const ent=new PC.Entity('scan-'+q);
+    ent.addComponent('gsplat',{asset});
+    const p=new THREE.Vector3(), r=new THREE.Quaternion(), s=new THREE.Vector3(); SPLAT_M.decompose(p,r,s);
+    ent.setLocalPosition(p.x,p.y,p.z); ent.setLocalRotation(r.x,r.y,r.z,r.w);
+    ent.enabled=false; pcApp.root.addChild(ent); scanEnt[q]=ent;
+    clearInterval(tick); sload.style.display='none'; return ent;
+  })().catch(e=>{ clearInterval(tick); delete scanLoading[q]; scanFail('load',e); throw e; });
+  return scanLoading[q];
+}
+async function setMode(mode){
+  viewMode=mode;
+  document.getElementById('vModel').classList.toggle('on',mode==='model');
+  document.getElementById('vScan').classList.toggle('on',mode==='scan');
+  document.getElementById('bQ').textContent='Scan: '+SCANS[scanQ].label;
+  if(mode==='scan'){
+    if(bench) fromBench(); for(const o of devices){ o.userData.target=0; o.userData.liftTarget=0; }
+    try{ await loadScan(scanQ); }catch(e){ viewMode='model'; document.getElementById('vModel').classList.add('on'); document.getElementById('vScan').classList.remove('on'); return; }
+    if(viewMode!=='scan') return;
+  }
+  const scan=viewMode==='scan';
+  root.visible=!scan; if(scan) trolley.visible=false;
+  scene.background=scan?null:new THREE.Color(0x0d1014);
+  for(const [q,ent] of Object.entries(scanEnt)) ent.enabled=scan&&q===scanQ;
+  if(pcApp){ pcCanvas.style.display=scan?'block':'none'; pcApp.autoRender=scan; if(scan) pcApp.resizeCanvas(); }
+  document.body.classList.toggle('scan',scan);
+  updHands(); if(sel) select(sel);
+}
+// keep the PlayCanvas camera on the three.js camera
+function syncScanCamera(){
+  if(!pcCam||viewMode!=='scan') return;
+  pcCam.setPosition(camera.position.x,camera.position.y,camera.position.z);
+  const q=camera.quaternion; pcCam.setRotation(q.x,q.y,q.z,q.w);
+  pcCam.camera.fov=camera.fov;
+}
+document.getElementById('vModel').onclick=()=>setMode('model');
+document.getElementById('vScan').onclick=()=>setMode('scan');
+document.getElementById('bQ').onclick=()=>{ scanQ=scanQ==='full'?'light':'full'; document.getElementById('bQ').textContent='Scan: '+SCANS[scanQ].label; try{ localStorage.setItem('scanQ',scanQ); }catch(e){} setMode('scan'); };
+const visChain=o=>{ for(;o;o=o.parent) if(!o.visible) return false; return true; };
+
+// views
+const V=room.views;
+let fly=null;
+function goView(p,t){ if(renderer.xr.isPresenting) return; fly={p0:camera.position.clone(),t0:controls.target.clone(),p1:new THREE.Vector3(...p),t1:new THREE.Vector3(...t),s:0};}
+document.querySelectorAll('#views button[data-v]').forEach(b=>b.onclick=()=>goView(...V[b.dataset.v]));
+camera.position.set(...V.over[0]); controls.target.set(...V.over[1]);
+goView(...V.A);
+
+// selection
+let sel=null, iso=null;
+const info=document.getElementById('info');
+function setGlow(o,c){o.material.forEach(m=>{m.emissive?.setHex(c);});}
+function select(o,focus=false){
+  if(sel&&sel!==o) setGlow(sel,0);
+  sel=o; document.querySelectorAll('#list .it').forEach(e=>e.classList.toggle('sel',e.dataset.id===o?.name));
+  if(!o){info.style.display='none';setOutline(null);return;}
+  setGlow(o,0x0e2c66); setOutline(o);
+  const d=o.userData.info;
+  document.getElementById('iRack').textContent=`Rack ${d.rack} · Row ${d.rack[0]}`;
+  document.getElementById('iType').textContent=d.type; document.getElementById('iFault').textContent='';
+  document.getElementById('iHost').textContent=d.hostname?`${d.hostname}${d.serviceTag&&/server/i.test(d.type)?' · tag '+d.serviceTag:''}`:'–';
+  document.getElementById('iU').textContent=d.u_bottom? (d.height_u>1?`U${d.u_bottom}–U${d.u_top} (${d.height_u}U)`:`U${d.u_bottom} (1U)`):'Not rack-mounted';
+  document.getElementById('iSize').textContent=`${(d.size[0]*1000)|0} × ${(d.size[1]*1000)|0} × ${(d.size[2]*1000)|0} mm`;
+  document.getElementById('iId').textContent=d.id;
+  document.getElementById('bSlide').textContent=o.userData.target>0?'Push in':'Slide out';
+  info.style.display='block'; updHands();
+  if(focus){
+    const c=new THREE.Vector3(...d.center), n=new THREE.Vector3(...d.front_normal);
+    goView(c.clone().addScaledVector(n,1.3).add(new THREE.Vector3(0.25,0.25,0)).toArray(),c.toArray());
+  }
+}
+document.getElementById('bClose').onclick=()=>select(null);
+document.getElementById('bSlide').onclick=()=>{
+  if(!sel) return; if(bench===sel){fromBench();return;} const d=sel.userData.info;
+  sel.userData.target=sel.userData.target>0?0:Math.min(0.55,d.size[2]*0.75); sel.userData.liftTarget=0;
+  document.getElementById('bSlide').textContent=sel.userData.target>0?'Push in':'Slide out';
+};
+document.getElementById('bIso').onclick=()=>{
+  if(!sel) return; const rk=sel.userData.info.rack;
+  iso = iso===rk?null:rk;
+  root.traverse(o=>{ if(!o.isMesh||o.name==='Floor') return;
+    const r=(o.name.match(/_(A\d|B\d)/)||[])[1]; o.visible=!iso||r===iso; if(o.name.startsWith('CABLING_')&&!cabOn) o.visible=false;});
+  document.getElementById('bIso').textContent=iso?'Show all racks':'Isolate rack';
+};
+let cabOn=false; cabling.forEach(o=>o.visible=false);
+document.getElementById('bCab').onclick=e=>{cabOn=!cabOn;e.target.classList.toggle('on',cabOn);
+  cabling.forEach(o=>{const r=(o.name.match(/_(A\d|B\d)/)||[])[1]; o.visible=cabOn&&(!iso||iso===r);});};
+
+// picking
+const ray=new THREE.Raycaster(), ptr=new THREE.Vector2(); let down=null;
+function setPtr(ev){const r=canvas.getBoundingClientRect();ptr.set((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1);}
+let lastHit=null;
+function pickPart(ev){ setPtr(ev); ray.setFromCamera(ptr,camera); return pickPartRay(ray); }
+function pickPartRay(ray){ if(!modelsOn||viewMode==='scan') return null; const tgt=bench||sel; const m=active(tgt); if(!m) return null;
+  for(const h of ray.intersectObject(m.group,true)){ if(!visChain(h.object)) continue; lastHit=h; const p=partOf(h.object)||null; if(p&&!bench&&!['ports','power'].includes(p.userData.part.kind)) return null; return p; } return null; }
+function pick(ev){ setPtr(ev); ray.setFromCamera(ptr,camera); return pickDeviceRay(ray)?.object||null; }
+function pickDeviceRay(ray){ return ray.intersectObjects(devices.filter(o=>o.visible),false)[0]||null; }
+canvas.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+canvas.addEventListener('pointerup',e=>{ if(!down) return; const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]); down=null;
+  if(moved<6){ const p=pickPart(e); if(p){ const m=active(bench||sel).click(p,lastHit); if(m) toast(m); return; }
+    const o=pick(e); select(o);} });
+const tip=document.getElementById('tip'); let hov=null;
+canvas.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return;
+  const pp=pickPart(e); if(pp){ tip.style.display='block'; tip.style.left=e.clientX+12+'px'; tip.style.top=e.clientY+12+'px'; tip.textContent=pp.userData.part.kind==='ports'&&lastHit?.instanceId!=null?`Port ${lastHit.instanceId+1}`:pp.userData.part.name; canvas.style.cursor='pointer'; return; }
+  const o=pick(e);
+  if(hov&&hov!==sel) setGlow(hov,0); hov=o;
+  if(o){ if(o!==sel) setGlow(o,0x07182e); tip.style.display='block'; tip.style.left=e.clientX+12+'px'; tip.style.top=e.clientY+12+'px';
+    const d=o.userData.info; tip.textContent=d.hostname?`${d.hostname} · ${d.type}`:`${d.rack} · ${d.u_bottom?'U'+d.u_bottom:''} ${d.type}`; canvas.style.cursor='pointer';}
+  else{tip.style.display='none';canvas.style.cursor='';}});
+
+// device list
+const items=document.getElementById('items');
+function renderList(q=''){
+  q=q.toLowerCase(); items.innerHTML=''; let cur='';
+  meta.devices.filter(d=>(d.rack+' '+d.type+' u'+d.u_bottom+' '+(byId[d.id].hostname||'')+' '+(byId[d.id].serviceTag||'')).toLowerCase().includes(q))
+   .sort((a,b)=>a.rack.localeCompare(b.rack)||(b.u_bottom??0)-(a.u_bottom??0))
+   .forEach(d=>{ if(d.rack!==cur){cur=d.rack; const h=document.createElement('div');h.className='rk';h.textContent='Rack '+cur;items.append(h);}
+     const it=document.createElement('div'); it.className='it'; it.dataset.id=d.id;
+     it.innerHTML=`<span></span><span>${d.u_bottom?'U'+d.u_bottom+(d.height_u>1?'–'+d.u_top:''):'floor'}</span>`; it.firstChild.textContent=(d.hostname?d.hostname+' · ':'')+d.type;
+     it.onclick=()=>{const o=devices.find(x=>x.name===d.id); if(!o.visible&&iso){document.getElementById('bIso').click();} select(o,true); if(innerWidth<700) list.style.display='none';};
+     items.append(it);});
+}
+const list=document.getElementById('list');
+document.getElementById('bList').onclick=()=>{list.style.display=list.style.display==='flex'?'none':'flex';};
+document.getElementById('bTasks').onclick=()=>{ list.style.display='none'; scen.toggle(); };
+document.getElementById('q').oninput=e=>renderList(e.target.value);
+renderList();
+
+// loop
+const clock=new THREE.Clock(); const tmp=new THREE.Vector3();
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),0.05);
+  if(fly&&!renderer.xr.isPresenting){fly.s=Math.min(1,fly.s+dt/0.9); const k=fly.s<.5?2*fly.s*fly.s:1-Math.pow(-2*fly.s+2,2)/2;
+    camera.position.lerpVectors(fly.p0,fly.p1,k); controls.target.lerpVectors(fly.t0,fly.t1,k); if(fly.s>=1) fly=null;}
+  for(const o of devices){const u=o.userData; if(Math.abs(u.out-u.target)>1e-4||Math.abs(u.lift-u.liftTarget)>1e-4){
+      u.out+=(u.target-u.out)*Math.min(1,dt*6); u.lift+=(u.liftTarget-u.lift)*Math.min(1,dt*6);
+      tmp.set(...u.info.front_normal).multiplyScalar(u.out); tmp.y+=u.lift; o.position.copy(u.home).add(tmp);}}
+  if(outline){ const o=outline.userData.dev, c=o.userData.info.center; outline.position.set(c[0],c[1],c[2]).add(o.position); }
+  if(modelsOn) for(const o of modelled){ const M=o.userData.model, m=active(o); m.update(dt); m.tick(dt);
+    if(Math.abs(M.spin-M.spinT)>1e-4){ M.spin+=(M.spinT-M.spin)*Math.min(1,dt*5); if(Math.abs(M.spin-M.spinT)<0.002) M.spin=M.spinT; M.pivot.rotation.y=M.baseRot+M.spin*Math.PI; } }
+  vr?.update(dt);
+  if(!renderer.xr.isPresenting) controls.update(); syncScanCamera(); renderer.render(scene,camera);
+});
+scen=initScenarios({modelled, rebuild, fromBench, select:(o,f)=>select(o,f), toast, view:v=>goView(...V[v]), listChanged:()=>renderList(document.getElementById('q').value)});
+vr=initVR({renderer,scene,camera,controls,room,scen,toast,
+  getSel:()=>sel, getBench:()=>bench, select:o=>select(o), click:id=>document.getElementById(id).click(),
+  pickPartRay:r=>pickPartRay(r), lastHit:()=>lastHit, pickDeviceRay:r=>pickDeviceRay(r),
+  clickPart:(p,hit)=>active(bench||sel).click(p,hit), floorTargets:()=>[root],
+  onEnter:()=>{ if(viewMode==='scan') setMode('model'); document.body.classList.add('xr'); },
+  onExit:()=>document.body.classList.remove('xr')});
+if(location.hash==='#scenarios') scen.toggle();
+window.__ready=true;
+window.__api={vr:()=>vr, bench:id=>{select(devices.find(x=>x.name===id));toBench(sel);},
+ part:(name,inst)=>{const m=active(bench||sel);const p=m.parts.find(q=>q.name===name);const r=m.click(p,inst!=null?{instanceId:inst}:null);toast(r);return r;},
+ scen:()=>scen, info:id=>{const d=devices.find(x=>x.name===id).userData.info; return {faults:d.faults,freePorts:d.freePorts,hostname:d.hostname,type:d.type,power:d.power};}, rebuild:id=>rebuild(devices.find(x=>x.name===id)),
+ turn:()=>document.getElementById('bTurn').click(),
+ mode:m=>setMode(m), overlay:()=>{root.visible=true;},
+ cam:(p,t)=>goView(p,t),
+ select:(id,f)=>select(devices.find(x=>x.name===id),f),slide:()=>document.getElementById('bSlide').click(),view:v=>goView(...V[v])};
+</script>
+</body>
+</html>

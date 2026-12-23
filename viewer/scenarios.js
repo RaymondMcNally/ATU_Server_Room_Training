@@ -178,7 +178,7 @@ export function initScenarios(ctx) {
   const panel = document.createElement('div'); panel.id = 'scenBtnPanel'; document.body.append(panel);
   const hud = document.createElement('div'); hud.id = 'scenHud'; document.body.append(hud);
   const modal = document.createElement('div'); modal.id = 'scenModal'; document.body.append(modal);
-  let run = null, timer = 0;
+  let run = null, timer = 0, lastId = null;
   const lists = {
     servers: () => ctx.modelled.filter(o => o.userData.model.kind === 'server'),
     ups: () => ctx.modelled.filter(o => o.userData.model.kind === 'ups'),
@@ -232,7 +232,7 @@ export function initScenarios(ctx) {
   }
   function start(id, seed) {
     abandon(true); clearFaults(); ctx.fromBench();
-    const sc = SCENARIOS.find(s => s.id === id); if (!sc) return;
+    const sc = SCENARIOS.find(s => s.id === id); if (!sc) return; lastId = id;
     const r = rng(seed ?? (Date.now() & 0xffffffff));
     const cfg = sc.setup(r, lists);
     for (const [o, f] of cfg.faults) {
@@ -286,6 +286,14 @@ export function initScenarios(ctx) {
     toggle() { renderPanel(); panel.style.display = panel.style.display === 'block' ? 'none' : 'block'; },
     hidePanel() { panel.style.display = 'none'; },
     active: () => !!(run && run.status === 'active'),
+    // for the VR wrist panel
+    vrInfo: () => ({
+      lastId, list: SCENARIOS.map(s => ({ id: s.id, title: s.title, level: s.level })),
+      run: run && { title: run.sc.title, status: run.status, stage: run.stage, stages: run.stages.length, ms: (run.tEnd || performance.now()) - run.t0,
+        hints: run.hints, lastHint: run.hints ? run.hintText[run.hints - 1] : null, mistakes: run.mistakes.slice(), ticket: run.ticket, reason: run.reason, debrief: run.debrief },
+    }),
+    nextHint() { if (!run || run.status !== 'active') return null; if (run.hints < run.hintText.length) run.hints++; renderHud(); return run.hintText[run.hints - 1]; },
+    close() { if (run && run.status !== 'active') { run = null; renderHud(); } },
     state: () => run && { id: run.sc.id, status: run.status, stage: run.stage, stages: run.stages.length, mistakes: run.mistakes.slice(), reason: run.reason, targets: run.targets.map(o => o.name), hints: run.hintText },
   };
 }
