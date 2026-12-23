@@ -124,7 +124,19 @@ function earSticker(group, info, H) {
   if (!info.hostname) return;
   group.add(box(0.019, Math.min(0.095, H - 0.006), 0.0006, stickerMat(info.hostname, true), -EAR + 0.012, H / 2, 0.0045));
 }
-const PWR_OFF = 0x0a0a0a;
+const PWR_OFF = 0x0a0a0a, AMBER = 0xffa020;
+// Fault lights blink amber (about 1 Hz), as on real equipment, so a fault can be spotted from across the room.
+function blinker() {
+  const items = []; let t = 0;
+  return {
+    add(mesh, active, steady) { items.push({ mesh, active, steady }); },
+    tick(dt) {
+      t += dt; const lit = (t % 1) < 0.55;
+      for (const it of items) if (it.active()) it.mesh.material = ledMat(lit ? AMBER : PWR_OFF);
+      else if (it.steady) it.mesh.material = ledMat(it.steady());
+    },
+  };
+}
 
 // ---------------------------------------------------------------- materials & helpers
 let MAT = null;
@@ -294,20 +306,25 @@ function serverLight(info, style, emit) {
   group.add(box(0.41, H - 0.006, 0.012, bm, 0, H / 2, 0.012));
   if (info.hostname) group.add(box(0.085, 0.017, 0.0006, stickerMat(info.hostname), -0.15, H / 2, 0.0185));
   const idLed = box(0.004, 0.004, 0.002, ledMat(0x3d9bff), -EAR + 0.012, H - 0.01, 0.005); group.add(idLed);
-  const sys = box(0.012, 0.003, 0.002, ledMat(0x3d9bff), -EAR + 0.012, 0.008, 0.006); group.add(sys);
+  const sys = box(0.016, 0.006, 0.002, ledMat(0x3d9bff), -EAR + 0.012, 0.009, 0.006); group.add(sys);
+  // status light strip along the bottom of the bezel: blue when healthy, blinking amber on a fault
+  const strip = box(0.3, 0.0028, 0.001, ledMat(0x3d9bff), 0.02, 0.0055, 0.0186); group.add(strip);
+  const bl = blinker(), on = () => info.power !== false;
   const pw = part('Power button', null, { kind: 'power' });
   pw.position.set(EAR - 0.012, H - 0.011, 0.005);
   pw.add(cyl(0.0055, 0.004, M.face, 0, 0, 0));
   const ring = cyl(0.0042, 0.005, ledMat(0x37d66b), 0, 0, 0.001); pw.add(ring);
   add(pw);
   // rear: power-supply status LEDs (seen from the hot aisle)
-  const psuLeds = [-0.168, 0.168].map((x, i) => { const l = box(0.006, 0.006, 0.002, ledMat(F.psu === i ? 0xffa020 : 0x37d66b), x, 0.012, -D - 0.002); group.add(l); return l; });
-  void psuLeds;
+  [-0.168, 0.168].forEach((x, i) => {
+    const l = box(0.012, 0.008, 0.002, ledMat(0x37d66b), x, 0.012, -D - 0.002); group.add(l);
+    bl.add(l, () => F.psu === i, () => 0x37d66b);
+  });
+  bl.add(sys, () => fault && on(), () => on() ? 0x3d9bff : PWR_OFF);
+  bl.add(strip, () => fault && on(), () => on() ? 0x3d9bff : PWR_OFF);
   function applyPower() {
-    const on = info.power !== false;
-    ring.material = ledMat(on ? 0x37d66b : PWR_OFF);
-    sys.material = ledMat(on ? (fault ? 0xffa020 : 0x3d9bff) : PWR_OFF);
-    idLed.material = ledMat(on ? 0x3d9bff : PWR_OFF);
+    ring.material = ledMat(on() ? 0x37d66b : PWR_OFF);
+    idLed.material = ledMat(on() ? 0x3d9bff : PWR_OFF);
   }
   applyPower();
   function click(p) {
@@ -319,7 +336,7 @@ function serverLight(info, style, emit) {
     }
     return null;
   }
-  return { ...b, click, tick() {}, benchDetail: true };
+  return { ...b, click, tick: bl.tick, benchDetail: true };
 }
 // ---------- detail textures & materials for the bench server ----------
 const carrierTex = () => canvasTex('carrier', 256, 96, (g, w, h) => {
@@ -444,7 +461,8 @@ function serverDetailed(info, style, emit) {
   });
   earSticker; // (hostname sticker is on the bezel)
   group.add(cyl(0.0035, 0.003, X.plastic, lx, 0.012, 0.005));
-  const sysLed = box(0.012, 0.003, 0.002, ledMat(fault ? 0xffa020 : 0x3d9bff), lx, 0.006, 0.005); group.add(sysLed);
+  const sysLed = box(0.016, 0.006, 0.002, ledMat(0x3d9bff), lx, 0.009, 0.005); group.add(sysLed);
+  const bl = blinker();
   const pwr = part('Power button', null, { kind: 'power' });
   pwr.position.set(rx, H - 0.012, 0.005);
   pwr.add(cyl(0.0055, 0.004, X.plastic, 0, 0, 0));
@@ -647,6 +665,7 @@ function serverDetailed(info, style, emit) {
   bezel.add(box(0.41, H - 0.006, 0.012, bm, 0, 0, 0));
   bezel.add(box(0.012, 0.008, 0.006, X.silver, 0.19, 0, 0.008));
   if (info.hostname) bezel.add(box(0.085, 0.017, 0.0006, stickerMat(info.hostname), -0.15, 0, 0.0065));
+  const strip = box(0.3, 0.0028, 0.001, ledMat(0x3d9bff), 0.02, -H / 2 + 0.0085, 0.0066); bezel.add(strip);
   add(bezel);
   lidPart(b);
 
@@ -658,6 +677,10 @@ function serverDetailed(info, style, emit) {
     for (const [l, c] of powerLeds) l.material = ledMat(o ? c : PWR_OFF);
   }
   applyPower();
+  const faultOn = () => fault && !st.fixed && on();
+  bl.add(sysLed, faultOn, () => on() ? 0x3d9bff : PWR_OFF);
+  bl.add(strip, faultOn, () => on() ? 0x3d9bff : PWR_OFF);
+  for (const p of b.parts) { const P = p.userData.part; if (P.led && P.failed) bl.add(P.led, () => P.failed && !P.replaced && on(), () => on() ? 0x37d66b : PWR_OFF); }
   const fixedNow = () => { st.fixed = true; sysLed.material = ledMat(on() ? 0x3d9bff : PWR_OFF); powerLeds.forEach(pl => { if (pl[1] === 0xffa020) { pl[1] = 0x37d66b; pl[0].material = ledMat(on() ? 0x37d66b : PWR_OFF); } }); };
   function click(p) {
     const P = p.userData.part;
@@ -715,7 +738,7 @@ function serverDetailed(info, style, emit) {
     if (P.kind === 'infotag' && st.bezel) return 'Remove the bezel first';
     return commonClick(P, st, emit);
   }
-  return { ...b, click, tick() {}, benchDetail: false };
+  return { ...b, click, tick: bl.tick, benchDetail: false };
 }
 
 // ---------------------------------------------------------------- port panels (switches, patch panels)
@@ -830,7 +853,9 @@ function ups(info, emit, isPack) {
     bezel.add(cyl(0.004, 0.004, M.silver, 0.17, -0.006, 0.008));
     bezel.add(box(0.05, 0.008, 0.002, new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.5 }), -0.15, 0.01, 0.008));
   }
-  const led = box(0.006, 0.006, 0.003, ledMat(faulty ? 0xffa020 : 0x37d66b), EAR - 0.012, H - 0.012, 0.005); group.add(led);
+  const led = box(0.012, 0.008, 0.003, ledMat(0x37d66b), EAR - 0.012, H - 0.012, 0.005); group.add(led);
+  const bl = blinker(); let fixedUps = false;
+  bl.add(led, () => faulty && !fixedUps, () => 0x37d66b);
   add(bezel);
   // rear outlets
   for (let i = 0; i < (isPack ? 1 : 6); i++) group.add(box(0.022, 0.016, 0.006, M.port, -0.15 + i * 0.03, 0.02, -D - 0.002));
@@ -843,7 +868,7 @@ function ups(info, emit, isPack) {
       if (st.bezel) return 'Remove the front bezel first';
       if (!P.target) { P.target = 1; emit(P.failed && !P.replaced ? 'battery_out_faulty' : 'battery_out'); return `${P.name} disconnected and pulled out` + (P.failed && !P.replaced ? ' (failed cartridge)' : ''); }
       if (P.failed && !P.replaced) {
-        P.replaced = true; P.body.material = M.batteryNew; P.target = 0; led.material = ledMat(0x37d66b);
+        P.replaced = true; P.body.material = M.batteryNew; P.target = 0; fixedUps = true;
         if (lcd) { lcd.material.map = lcdTex(['ONLINE', 'CHARGING'], false); lcd.material.needsUpdate = true; }
         emit('battery_replaced'); return 'New battery cartridge fitted – UPS self-test passed';
       }
@@ -851,7 +876,7 @@ function ups(info, emit, isPack) {
     }
     return commonClick(P, st, emit);
   }
-  return { ...b, click, tick() {}, benchDetail: false };
+  return { ...b, click, tick: bl.tick, benchDetail: false };
 }
 
 // ---------------------------------------------------------------- blade / storage enclosure

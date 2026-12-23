@@ -61,7 +61,7 @@
   <div class="grow"></div>
   <button id="bModel" class="on" title="Switch between 3D equipment models and the original scan">3D models</button>
   <button id="bQ" title="Switch between the full-detail scan and a lighter copy for phones and headsets">Scan: Full detail</button>
-  <button id="bCab" class="on" title="Show the scanned rear cabling">Cabling</button>
+  <button id="bCab" title="Show the scanned rear cabling (hides the backs of the modelled equipment)">Cabling</button>
   <button id="bTasks">Scenarios</button>
   <button id="bList">Devices</button>
 </header>
@@ -371,7 +371,7 @@ document.getElementById('bIso').onclick=()=>{
     const r=(o.name.match(/_(A\d|B\d)/)||[])[1]; o.visible=!iso||r===iso; if(o.name.startsWith('CABLING_')&&!cabOn) o.visible=false;});
   document.getElementById('bIso').textContent=iso?'Show all racks':'Isolate rack';
 };
-let cabOn=true;
+let cabOn=false; cabling.forEach(o=>o.visible=false);
 document.getElementById('bCab').onclick=e=>{cabOn=!cabOn;e.target.classList.toggle('on',cabOn);
   cabling.forEach(o=>{const r=(o.name.match(/_(A\d|B\d)/)||[])[1]; o.visible=cabOn&&(!iso||iso===r);});};
 
