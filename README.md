@@ -142,7 +142,7 @@ so for headsets use the GitHub Pages site or another HTTPS server.
 | `*.jpg` | Rack face textures taken from the scan |
 | `scan_full/`, `scan/` | Full and light scans (unpacked SOG: meta.json + WebP) |
 | `shell_full/`, `shell/` | The same scans with the modelled devices cut out, for the Combined view |
-| `preview.sog` | A small (about 3 MB) SOG **version 2** scan for the hub's live panel and intro |
+| `preview.sog` | A small (about 3 MB) scan for the hub's live panel and intro (SOG v2 or v3) |
 
 Other code: `viewer/equipment.js` (procedural equipment), `viewer/scenarios.js` (scenarios),
 `viewer/vr.js` (VR and AR), `lib/three/` (three.js r180), `lib/playcanvas/` (PlayCanvas 2.25), all MIT licence.

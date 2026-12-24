@@ -35,9 +35,8 @@ The shared viewer (`viewer/index.html?room=<campus>/<room>`) reads everything el
 ## 7. Preview scan for the home page
 - `python3 tools/make_preview.py scene.ply models/<campus>/<room>` crops the scan to the room, takes off
   the ceiling and writes `preview.sog` (about 260,000 splats, 3 MB) and sets `"preview"` in `room.json`.
-- The hub reads **SOG version 2** only (like the Design Archive's). splat-transform 3.5 and later write
-  version 3, so the script uses splat-transform **3.4.2** for the final write
-  (`npm install @playcanvas/splat-transform@3.4.2`).
+- Use the current splat-transform. The home page reads SOG version 2 and version 3 (version 3 is what
+  splat-transform 3.5 and later write).
 
 ## 8. room.json
 Copy `models/sligo/sligo-pod-1/room.json` and change:
