@@ -149,7 +149,7 @@ export function initVR(ctx) {
     const small = (K.text || []).join(' ').length > 330 || need > 480; g.font = `${small ? 21 : 24}px system-ui,sans-serif`;
     for (const t of K.text || []) y = wrap(t, 24, y + 6, PW - 48, small ? 26 : 30, 12) + 6;
     if (K.field?.value) { g.fillStyle = '#ffffff'; g.font = 'italic 22px system-ui,sans-serif'; y = wrap(`“${K.field.value}”`, 24, y + 8, PW - 48, 28, 7) + 8; }
-    if (K.big) { g.fillStyle = '#0c1117'; g.beginPath(); g.roundRect(24, y, PW - 48, 124, 16); g.fill(); g.fillStyle = '#ffffff'; g.font = '700 84px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText(K.big.split('').join(' '), PW / 2, y + 92); g.textAlign = 'left'; y += 140; }
+    if (K.big) { g.fillStyle = '#0c1117'; g.beginPath(); g.roundRect(24, y, PW - 48, 124, 16); g.fill(); g.fillStyle = '#ffffff'; const long = K.big.length > 6; g.font = `700 ${long ? 58 : 84}px ui-monospace,Menlo,monospace`; g.textAlign = 'center'; g.fillText(long ? K.big : K.big.split('').join(' '), PW / 2, y + (long ? 82 : 92), PW - 70); g.textAlign = 'left'; y += 140; }
     if (K.keypad) {
       const n = K.keypad.len, kh = 62, top = foot - 4 * (kh + 9), bx = (PW - n * 74 + 12) / 2; let ky = Math.min(top - 78, Math.max(y + 18, top - 130));
       g.fillStyle = V.err ? '#ffb4a8' : '#8b96a5'; g.font = '21px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(V.err || K.keypad.label, PW / 2, ky); g.textAlign = 'left'; ky += 12;
@@ -158,6 +158,11 @@ export function initVR(ctx) {
     }
     if (K.choices) { const h = Math.min(66, Math.max(44, (foot - y - 14) / K.choices.length - 8)); for (const q of K.choices) { button(q.label, 24, y, PW - 48, h, q.off ? () => {} : act(q), q.on); if (q.off) { g.fillStyle = '#121820b0'; g.fillRect(22, y - 2, PW - 44, h + 4); } y += h + 8; } }
     if (K.list) for (const q of K.list) { if (y > foot - 40) break; g.fillStyle = q.tone === 'no' ? '#ff8a7c' : q.tone === 'ok' ? '#6fdc9a' : '#ffb020'; g.font = '600 24px system-ui,sans-serif'; g.fillText(q.mark, 28, y + 22); g.fillStyle = '#e8ecf1'; g.font = '600 21px system-ui,sans-serif'; y = wrap(q.head, 78, y + 20, PW - 104, 25, 4); g.fillStyle = '#9aa4b0'; g.font = '18px system-ui,sans-serif'; y = wrap(q.sub || '', 78, y - 3, PW - 104, 21, 2) + 6; }
+    if (K.lines) {                                       // two columns if they don't fit in one
+      const two = K.lines.length * 27 > foot - y - 10, per = two ? Math.ceil(K.lines.length / 2) : K.lines.length, lh = Math.min(27, (foot - y - 14) / per), cw = two ? (PW - 60) / 2 : PW - 48;
+      K.lines.forEach((q, i) => { const x = 24 + Math.floor(i / per) * (cw + 12), ly = y + 22 + (i % per) * lh; g.font = `${two ? 17 : 20}px system-ui,sans-serif`; g.fillStyle = '#8b96a5'; g.fillText(q.a, x, ly); const w = Math.max(two ? 62 : 86, g.measureText(q.a).width + 12); g.fillStyle = '#e8ecf1'; g.fillText(q.b, x + w, ly, cw - w); });
+    }
+    if (K.note && !K.keypad && y < foot - 80) { g.fillStyle = '#8b96a5'; g.font = '18px system-ui,sans-serif'; wrap(K.note, 24, Math.max(y + 24, foot - 74), PW - 48, 22, 4); }
     if (K.buttons?.length) row(K.buttons.map(q => ({ ...q, fn: act(q) })), PH - 78);
   }
   function draw() {
@@ -216,11 +221,11 @@ export function initVR(ctx) {
         if (o.userData.model) {
           const onBench = ctx.getBench() === o;
           button(onBench ? 'Return to rack' : 'Work on bench', 24, y, 290, 64, () => ctx.click('bBench'), onBench);
-          if (onBench) button(o.userData.model.spinT ? 'Turn to front' : 'Turn around', 326, y, 290, 64, () => ctx.click('bTurn'));
+          if (onBench) button(o.userData.model.spinT ? 'Turn to front' : 'Turn around', 326, y, 290, 64, () => ctx.click('bTurn')); else button('Deselect', 326, y, 290, 64, () => ctx.select(null));
           y += 76;
         }
         if (ctx.egg?.isEgg(o)) { button(ctx.egg.label(), 24, y, 290, 64, () => { if (!ctx.egg.busy()) ctx.egg.toggle(); }); y += 76; }
-        button('Deselect', 24, y, 290, 60, () => ctx.select(null)); y += 74;
+        if (!o.userData.model || ctx.getBench() === o) { button('Deselect', 24, y, 290, 60, () => ctx.select(null)); y += 74; }
       } else {
         g.fillStyle = '#b8c2cf'; g.font = '24px system-ui,sans-serif';
         y = wrap(isAR ? 'Point and pull the trigger (or pinch) to select a device or operate a part. Walk around the room; use the buttons below to move it.'
@@ -245,15 +250,17 @@ export function initVR(ctx) {
         if (AR.alignA && AR.alignB) button('Align racks', 430, y, 186, 56, () => startPlacing('align1'), placing === 'align1' || placing === 'align2');
       } else {
         const spots = Object.keys(room.vrSpots || {});
-        spots.forEach((k, i) => button(room.viewNames?.[k] || k, 24 + i * 152, y, 140, 56, () => goSpot(k)));
+        if (y + 56 < PH - 90) spots.forEach((k, i) => button(room.viewNames?.[k] || k, 24 + i * 152, y, 140, 56, () => goSpot(k)));          // left out when a game and a lead fill the panel
       }
       y += 70;
       button(isAR ? 'Exit AR' : 'Exit VR', 24, PH - 84, 180, 60, () => session?.end());
     }
     if (note && performance.now() - noteT < 5000 && !GV?.card?.keypad) {
-      const c = !!GV?.card, x = c ? 24 : 220, ny = PH - (c ? 172 : 92), w = PW - (c ? 48 : 240);                // on a game card: above its buttons
-      g.fillStyle = '#101820'; g.strokeStyle = '#3d8bff'; g.lineWidth = 2; g.beginPath(); g.roundRect(x, ny, w, 76, 12); g.fill(); g.stroke();
-      g.fillStyle = '#e8ecf1'; g.font = '19px system-ui,sans-serif'; wrap(note, x + 14, ny + 28, w - 28, 22, 3);
+      const c = !!GV?.card, x = c ? 24 : 220, w = PW - (c ? 48 : 240); g.font = '19px system-ui,sans-serif'; let n = 1, line = '';              // on a game card: above its buttons
+      for (const wd of note.split(/\s+/)) { const t = line ? line + ' ' + wd : wd; if (g.measureText(t).width > w - 28 && line) { n++; line = wd; } else line = t; }
+      const nh = Math.max(76, 24 + Math.min(n, 5) * 22), ny = PH - (c ? 96 : 16) - nh;
+      g.fillStyle = '#101820'; g.strokeStyle = '#3d8bff'; g.lineWidth = 2; g.beginPath(); g.roundRect(x, ny, w, nh, 12); g.fill(); g.stroke();
+      g.fillStyle = '#e8ecf1'; wrap(note, x + 14, ny + 28, w - 28, 22, 5);
     }
     tex.needsUpdate = true;
   }

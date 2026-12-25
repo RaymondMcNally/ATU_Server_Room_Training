@@ -3,6 +3,20 @@
 //   job: { targets: [device id…], stages: [[{ id, ev, arg }…]…], judge(id, ev, arg), net }
 // A stage is a set of things to do in any order; stages are done in turn. `net` marks patching jobs.
 
+// The steps of each hardware repair, and what would be wrong to do on the way. `arg` is the memory slot.
+const hot = (part) => (id) => (i, e) => i === id && e === 'power_off' ? `Shut the server down: ${part} can be swapped while it runs` : null;
+export const REPAIR = {
+  disk: (id) => ({ stages: [[{ id, ev: 'drive_out_faulty' }], [{ id, ev: 'drive_replaced' }], [{ id, ev: 'bezel_on' }, { id, ev: 'return_rack' }]], judge: hot('disks')(id) }),
+  psu: (id) => ({ stages: [[{ id, ev: 'psu_out_faulty' }], [{ id, ev: 'psu_replaced' }], [{ id, ev: 'return_rack' }]], judge: hot('a power supply')(id) }),
+  fan: (id) => ({ stages: [[{ id, ev: 'fan_out_faulty' }], [{ id, ev: 'fan_replaced' }], [{ id, ev: 'lid_closed' }, { id, ev: 'return_rack' }]], judge: hot('fans')(id) }),
+  memory: (id, slot) => ({
+    stages: [[{ id, ev: 'power_off' }], [{ id, ev: 'shroud_off' }], [{ id, ev: 'dimm', arg: slot }], [{ id, ev: 'shroud_on' }], [{ id, ev: 'lid_closed' }, { id, ev: 'return_rack' }], [{ id, ev: 'power_on' }]],
+    judge: (i, e, a) => i === id && e === 'dimm' && a !== slot ? `Reseated ${a}, which is not the one with the errors` : null,
+  }),
+  ups: (id) => ({ stages: [[{ id, ev: 'battery_out_faulty' }], [{ id, ev: 'battery_replaced' }], [{ id, ev: 'bezel_on' }, { id, ev: 'return_rack' }]], judge: () => null }),
+  off: (id) => ({ stages: [[{ id, ev: 'power_on' }]], judge: () => null }),
+};
+
 const INVASIVE = ['drive_out', 'drive_out_faulty', 'psu_out', 'psu_out_faulty', 'lid_open', 'bezel_off', 'battery_out', 'battery_out_faulty', 'fan_out', 'fan_out_faulty', 'shroud_off'];
 
 export function createRunner({ onMistake, onStage = () => {}, onDone, onFail, name }) {

@@ -3,6 +3,7 @@
 // The jobs come from duo.js, the marking from jobs.js, the screens (page and wrist panel) from gameui.js.
 import { makeJobs, applyOps, isCode, place } from './duo.js';
 import { createRunner } from './jobs.js';
+import { serviceOf } from './kinds.js';
 import { clock } from './gameui.js';
 import * as LB from './leaderboard.js';
 
@@ -15,9 +16,6 @@ export const SHIFTS = {
 const levelOf = (code) => SHIFTS[code[0] <= '3' ? 1 : code[0] <= '6' ? 2 : 3];
 const CAMPUS = 1000;                                   // users on the campus: uptime is measured against all of them
 const HINT = 0.2, SLIP = 0.1, RESTORE = 120;           // points of uptime lost for a hint or a mistake; seconds to restore lost data
-// what runs on the servers, how many people notice when it stops, and whether its name is a plural
-const SERVICE = { web: ['The website', 120], app: ['Student records', 80, 1], db: ['The databases', 150, 1], file: ['File storage', 100], vm: ['The virtual machines', 60, 1], mail: ['Email', 140], dc: ['Sign-in', 200], bkp: ['Backup', 0], mon: ['Monitoring', 0], dev: ['The development server', 10], lab: ['The lab computers', 40, 1], print: ['Printing', 25] };
-const serviceOf = (d) => SERVICE[(d.hostname || '').match(/^atu-([a-z]+)\d/)?.[1]] || ['The service', 20];
 const at = (d) => `${d.hostname} is in ${place(d)}.`;
 const people = (n) => n === 0 ? 'nobody' : n === 1 ? '1 user' : `${n} users`, cap = (t) => t[0].toUpperCase() + t.slice(1);
 

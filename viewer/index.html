@@ -57,7 +57,8 @@
   body:not(.scan):not(.mixed) #bQ{display:none}
   body.scan #bModel,body.scan #bCab,body.scan #hands,body.scan #bSlide,body.scan #bIso,body.scan #bLook{display:none!important}
   body.mixed #bModel,body.mixed #bCab,body.mixed #bIso{display:none!important}
-  #toast{position:fixed;z-index:7;left:50%;top:calc(max(58px,var(--hd,58px)) + var(--hud,0px) + 6px);transform:translateX(-50%);background:#101820f2;border:1px solid var(--acc);padding:8px 14px;border-radius:10px;display:none;font-size:13.5px;max-width:90vw;text-align:center}
+  #toast{position:fixed;z-index:7;left:0;right:0;margin:0 auto;width:fit-content;top:calc(max(58px,var(--hd,58px)) + var(--hud,0px) + 6px);background:#101820f2;border:1px solid var(--acc);padding:8px 14px;border-radius:10px;display:none;font-size:13.5px;max-width:min(600px,calc(100vw - 24px));text-align:center}
+  @media (max-width:900px){body.leading #toast{top:44%}}                    /* the bar about the lead is where messages usually go */
   #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute)}
   header button{white-space:nowrap} header .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   @media (max-width:1000px){header{gap:6px 8px;justify-content:flex-start} header>div:first-child{flex-basis:100%} header .sub{display:none} header button{padding:6px 9px;font-size:13.5px}}
@@ -115,28 +116,30 @@ addEventListener('error',e=>{const l=document.getElementById('load'); if(l) l.te
 addEventListener('unhandledrejection',e=>{const l=document.getElementById('load'); if(l) l.textContent='Could not start the viewer: '+(e.reason&&e.reason.message||e.reason);});
 </script>
 <!-- versions written by tools/stamp.py: a new page never runs with old cached scripts -->
-<script>window.BUILD='d83954a08a'</script>
+<script>window.BUILD='4828d4611b'</script>
 <script type="importmap">
 {"imports":{"three":"../lib/three/three.module.js",
  "three/addons/":"../lib/three/addons/",
  "playcanvas":"../lib/playcanvas/playcanvas.mjs",
- "./batch.js":"./batch.js?v=d83954a08a",
- "./cables.js":"./cables.js?v=d83954a08a",
- "./duo.js":"./duo.js?v=d83954a08a",
- "./easter.js":"./easter.js?v=d83954a08a",
- "./equipment.js":"./equipment.js?v=d83954a08a",
- "./floor.js":"./floor.js?v=d83954a08a",
- "./gameui.js":"./gameui.js?v=d83954a08a",
- "./jobs.js":"./jobs.js?v=d83954a08a",
- "./kinds.js":"./kinds.js?v=d83954a08a",
- "./leaderboard.js":"./leaderboard.js?v=d83954a08a",
- "./net.js":"./net.js?v=d83954a08a",
- "./oncall.js":"./oncall.js?v=d83954a08a",
- "./patching.js":"./patching.js?v=d83954a08a",
- "./scenarios.js":"./scenarios.js?v=d83954a08a",
- "./signs.js":"./signs.js?v=d83954a08a",
- "./vr.js":"./vr.js?v=d83954a08a",
- "../games/common.js":"../games/common.js?v=d83954a08a"}}
+ "./batch.js":"./batch.js?v=4828d4611b",
+ "./cables.js":"./cables.js?v=4828d4611b",
+ "./duo.js":"./duo.js?v=4828d4611b",
+ "./easter.js":"./easter.js?v=4828d4611b",
+ "./equipment.js":"./equipment.js?v=4828d4611b",
+ "./floor.js":"./floor.js?v=4828d4611b",
+ "./gameui.js":"./gameui.js?v=4828d4611b",
+ "./jobs.js":"./jobs.js?v=4828d4611b",
+ "./kinds.js":"./kinds.js?v=4828d4611b",
+ "./leaderboard.js":"./leaderboard.js?v=4828d4611b",
+ "./mischief.js":"./mischief.js?v=4828d4611b",
+ "./net.js":"./net.js?v=4828d4611b",
+ "./oncall.js":"./oncall.js?v=4828d4611b",
+ "./patching.js":"./patching.js?v=4828d4611b",
+ "./sabotage.js":"./sabotage.js?v=4828d4611b",
+ "./scenarios.js":"./scenarios.js?v=4828d4611b",
+ "./signs.js":"./signs.js?v=4828d4611b",
+ "./vr.js":"./vr.js?v=4828d4611b",
+ "../games/common.js":"../games/common.js?v=4828d4611b"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -264,7 +267,7 @@ function setOutline(o){
   outline.userData.dev=o; scene.add(outline);
 }
 const toastEl=document.getElementById('toast'); let toastT=0, said=false;
-function toast(m){ said=true; vr?.notify(m); toastEl.textContent=m; toastEl.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>toastEl.style.display='none',2800); }
+function toast(m){ said=true; vr?.notify(m); toastEl.textContent=m; toastEl.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>toastEl.style.display='none',Math.max(2800,m.length*48)); }
 let scen=null, vr=null, arSaved=null;
 let leads=null, game=null;                       // game: Control Room and Floor, On Call or Sabotage (?game=…)
 function taskEvent(o,e,arg){ scen?.onEvent(o,e,arg); game?.onEvent(o?.name??null,e,arg); updHands(); }
@@ -444,7 +447,7 @@ function setGlow(o,c){o.material.forEach(m=>{m.emissive?.setHex(c);});}
 function select(o,focus=false){
   if(sel&&sel!==o) setGlow(sel,0);
   sel=o; document.querySelectorAll('#list .it').forEach(e=>e.classList.toggle('sel',e.dataset.id===o?.name));
-  leads?.touch();
+  leads?.touch(); game?.onSelect?.(o?.name||null);
   if(!o){info.style.display='none';setOutline(null);return;}
   setGlow(o,0x0e2c66); setOutline(o);
   const d=o.userData.info;
@@ -561,7 +564,7 @@ renderer.setAnimationLoop(()=>{
   if(!renderer.xr.isPresenting) controls.update(); syncScanCamera(); renderer.render(scene,camera);
 });
 leads=initCables({net,scene,racks:meta.racks,modelled,toast,light:lowEnd,getSel:()=>sel,select:o=>select(o),goView,iso:()=>iso,aspect:()=>camera.aspect,
-  secret:()=>!!game?.secret, putBack:l=>!!game&&!l.own&&!l.tag,
+  secret:()=>!!game?.secret, putBack:l=>!!game&&!l.own&&!l.tag, exchange:()=>!!game?.exchange, record:(id,p)=>game?.record?.(id,p)??'',
   visible:()=>modelsOn&&viewMode!=='scan'&&root.visible, portsEl:()=>document.getElementById('ports'), emit:(id,e,arg)=>taskEvent(devices.find(o=>o.name===id),e,arg)});
 scen=initScenarios({hideToast:()=>{ toastEl.style.display='none'; },prepareLeads:l=>leads.prepare(l),room:{path:ROOM_PATH,name:room.name},modelled, rebuild, fromBench, select:(o,f)=>select(o,f), toast, view:v=>goView(...V[v]), listChanged:()=>renderList(document.getElementById('q').value)});
 egg=initEaster({scene,room,devices,toast,changed:()=>{ syncEgg(); vr?.refresh?.(); }});
@@ -581,11 +584,12 @@ function setRoom(faults,patch){
     if(JSON.stringify(d.faults||null)!==JSON.stringify(f)||d.power===false||d.healed||d.freePorts?.length){ d.faults=f; d.power=true; d.healed=false; d.freePorts=[]; rebuild(o); } }
   leads.touch();
 }
-const GAMES={floor:['./floor.js','initFloor'],oncall:['./oncall.js','initOnCall']}, GAME=GAMES[QS.get('game')];
+const GAMES={floor:['./floor.js','initFloor'],oncall:['./oncall.js','initOnCall'],sabotage:['./sabotage.js','initSabotage']}, GAME=GAMES[QS.get('game')];
 if(GAME){
   document.body.classList.add('game'); const ui=createGameUI({changed:()=>vr?.refresh?.()});
   const mod=await import(GAME[0]);
-  game=mod[GAME[1]]({ui,infos:INFOS,byId,room:{path:ROOM_PATH,name:room.name},modelled,net,leads,egg,toast,rebuild,setRoom,select,benched:()=>bench?.name||null,
+  game=mod[GAME[1]]({ui,infos:INFOS,byId,room:{path:ROOM_PATH,name:room.name},modelled,net,leads,egg,toast,rebuild,setRoom,select,goView,benched:()=>bench?.name||null,selected:()=>sel?.name||null,
+    power:(id,on)=>{ const o=devices.find(x=>x.name===id); o.userData.info.power=on; if(bench!==o) rebuild(o); },
     fault:(id,f)=>{ const o=devices.find(x=>x.name===id); o.userData.info.faults={...f}; if(bench!==o) rebuild(o); },
     mend:id=>{ const o=devices.find(x=>x.name===id), d=o.userData.info; if(bench===o){ d.healed=true; return; } d.healed=false; d.faults=null; rebuild(o); },
     focus:id=>select(devices.find(x=>x.name===id),true),view:v=>goView(...V[v]),listChanged:()=>renderList(document.getElementById('q').value)});
@@ -615,7 +619,7 @@ function spot(test,obj,inst){
   const cx=ok.reduce((s,p)=>s+p[0],0)/ok.length, cy=ok.reduce((s,p)=>s+p[1],0)/ok.length;
   return ok.sort((a,b)=>Math.hypot(a[0]-cx,a[1]-cy)-Math.hypot(b[0]-cx,b[1]-cy))[0].slice(0,2);
 }
-window.__api={vr:()=>vr, game:()=>game, renderer, camera, controls,
+window.__api={vr:()=>vr, game:()=>game, egg:()=>egg, renderer, camera, controls,
  where:(name,inst)=>{ const p=active(bench||sel)?.parts.find(q=>q.name===name); return p?spot(()=>{ const h=pickPartRay(ray); return h===p&&(inst==null||lastHit.instanceId===inst); },p,inst):null; },
  names:()=>active(bench||sel).parts.map(p=>p.userData.part.name),
  snap:()=>{ for(const o of devices){ const u=o.userData; u.out=u.target; u.lift=u.liftTarget; o.position.copy(u.home).add(new THREE.Vector3(...u.info.front_normal).multiplyScalar(u.out)); o.position.y+=u.lift; if(u.model){ u.model.spin=u.model.spinT; u.model.pivot.rotation.y=u.model.baseRot+u.model.spin*Math.PI; } } scene.updateMatrixWorld(true); camera.updateMatrixWorld(true); },

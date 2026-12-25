@@ -12,26 +12,28 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Inter:wght@400;450;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="games.css?v=d83954a08a">
+<link rel="stylesheet" href="games.css?v=4828d4611b">
 <!-- versions written by tools/stamp.py -->
 <script type="importmap">
-{"imports":{"../viewer/batch.js":"../viewer/batch.js?v=d83954a08a",
- "../viewer/cables.js":"../viewer/cables.js?v=d83954a08a",
- "../viewer/duo.js":"../viewer/duo.js?v=d83954a08a",
- "../viewer/easter.js":"../viewer/easter.js?v=d83954a08a",
- "../viewer/equipment.js":"../viewer/equipment.js?v=d83954a08a",
- "../viewer/floor.js":"../viewer/floor.js?v=d83954a08a",
- "../viewer/gameui.js":"../viewer/gameui.js?v=d83954a08a",
- "../viewer/jobs.js":"../viewer/jobs.js?v=d83954a08a",
- "../viewer/kinds.js":"../viewer/kinds.js?v=d83954a08a",
- "../viewer/leaderboard.js":"../viewer/leaderboard.js?v=d83954a08a",
- "../viewer/net.js":"../viewer/net.js?v=d83954a08a",
- "../viewer/oncall.js":"../viewer/oncall.js?v=d83954a08a",
- "../viewer/patching.js":"../viewer/patching.js?v=d83954a08a",
- "../viewer/scenarios.js":"../viewer/scenarios.js?v=d83954a08a",
- "../viewer/signs.js":"../viewer/signs.js?v=d83954a08a",
- "../viewer/vr.js":"../viewer/vr.js?v=d83954a08a",
- "./common.js":"./common.js?v=d83954a08a"}}
+{"imports":{"../viewer/batch.js":"../viewer/batch.js?v=4828d4611b",
+ "../viewer/cables.js":"../viewer/cables.js?v=4828d4611b",
+ "../viewer/duo.js":"../viewer/duo.js?v=4828d4611b",
+ "../viewer/easter.js":"../viewer/easter.js?v=4828d4611b",
+ "../viewer/equipment.js":"../viewer/equipment.js?v=4828d4611b",
+ "../viewer/floor.js":"../viewer/floor.js?v=4828d4611b",
+ "../viewer/gameui.js":"../viewer/gameui.js?v=4828d4611b",
+ "../viewer/jobs.js":"../viewer/jobs.js?v=4828d4611b",
+ "../viewer/kinds.js":"../viewer/kinds.js?v=4828d4611b",
+ "../viewer/leaderboard.js":"../viewer/leaderboard.js?v=4828d4611b",
+ "../viewer/mischief.js":"../viewer/mischief.js?v=4828d4611b",
+ "../viewer/net.js":"../viewer/net.js?v=4828d4611b",
+ "../viewer/oncall.js":"../viewer/oncall.js?v=4828d4611b",
+ "../viewer/patching.js":"../viewer/patching.js?v=4828d4611b",
+ "../viewer/sabotage.js":"../viewer/sabotage.js?v=4828d4611b",
+ "../viewer/scenarios.js":"../viewer/scenarios.js?v=4828d4611b",
+ "../viewer/signs.js":"../viewer/signs.js?v=4828d4611b",
+ "../viewer/vr.js":"../viewer/vr.js?v=4828d4611b",
+ "./common.js":"./common.js?v=4828d4611b"}}
 </script>
 </head>
 <body>
@@ -78,6 +80,21 @@
         <div class="acts"><a class="btn main" data-game="oncall" href="../viewer/index.html?game=oncall">Start a shift</a></div>
       </div>
     </section>
+
+    <section class="g" id="sabotage">
+      <div class="pic"><img src="../posters/games/sabotage.jpg" alt="Ray the rabbit on the floor of the server room, in front of the racks"></div>
+      <div>
+        <h2>Sabotage</h2>
+        <p class="who">Two teams, or one player against a rabbit. 10 to 20 minutes.</p>
+        <p>One team gets 10 points to spend on faults, breaks the room, and writes the ticket a confused member of staff would send. The other team finds out what was done and puts it right. Then they swap, and the faster repair wins.</p>
+        <ul>
+          <li>The harder a fault is to find, the more it costs: a loose plug is 2 points, two swapped leads are 4.</li>
+          <li>The broken room can go to a headset or another computer as a 12-digit code read aloud, or as a link.</li>
+          <li>On your own, Ray the rabbit does the damage.</li>
+        </ul>
+        <div class="acts"><a class="btn main" data-game="sabotage" href="../viewer/index.html?game=sabotage">Start Sabotage</a></div>
+      </div>
+    </section>
   </main>
 
   <section class="sec" id="board" aria-labelledby="lb-title">
@@ -100,6 +117,7 @@ sel.append(...R.map((r, i) => el('option', { value: i }, `${r.title}, ${r.campus
 const BOARDS = [
   { id: 'duo1', name: 'Control Room: Starter' }, { id: 'duo2', name: 'Control Room: Standard' }, { id: 'duo3', name: 'Control Room: Expert' },
   { id: 'oncall1', name: 'On Call: Quiet night' }, { id: 'oncall2', name: 'On Call: Normal shift' }, { id: 'oncall3', name: 'On Call: Bad day' },
+  { id: 'ray1', name: 'Ray: A nibble' }, { id: 'ray2', name: 'Ray: A good chew' }, { id: 'ray3', name: 'Ray: Full rampage' },
 ];
 let cur = null;
 const day = (d) => new Date(d).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });

@@ -72,6 +72,13 @@ export function createNet(list) {
     plug(lead, id, port) { const i = lead.ends.findIndex(e => !e); lead.ends[i] = { id, port }; at.set(key(id, port), { lead, i }); changed(id, ...lead.ends.map(e => e.id)); },
     unplug(id, port) { const q = net.at(id, port); if (!q) return null; q.lead.was = { id, port }; q.lead.ends[q.i] = null; at.delete(key(id, port)); changed(id, ...q.lead.ends.filter(Boolean).map(e => e.id)); return q.lead; },
     remove(lead) { changed(...removeQuiet(lead)); },
+    // the other end of the lead in a port
+    far(id, port) { const q = net.at(id, port); return q ? q.lead.ends[1 - q.i] : null; },
+    // put two plugs of one device in each other's ports
+    swap(id, p, q) { const a = net.at(id, p), b = net.at(id, q); if (!a || !b || a.lead === b.lead) return; a.lead.ends[a.i] = { id, port: q }; b.lead.ends[b.i] = { id, port: p }; at.set(key(id, q), a); at.set(key(id, p), b); changed(id); },
+    // is a port as it is in another set of connections (the records)? A plug that isn't pushed home is not
+    same(base, id, port) { const x = net.far(id, port), y = base.far(id, port), a = net.at(id, port); if (!a || !y) return !a && !y; return !!x && x.id === y.id && x.port === y.port && !x.loose && !a.lead.ends[a.i].loose; },
+    differs(base) { const out = new Map(); for (const n of [net, base]) for (const l of n.leads) for (const e of l.ends) if (e && !net.same(base, e.id, e.port)) out.set(key(e.id, e.port), { id: e.id, port: e.port }); return [...out.values()]; },
     // put a lead in directly (a tag lets it be found again)
     add(a, b, colour, own, tag) { for (const e of [a, b]) { const q = net.at(e.id, e.port); if (q) removeQuiet(q.lead); } const l = make(a, b, typeof colour === 'number' && colour < COLOURS.length ? COLOURS[colour] : colour, own, tag); changed(a.id, b.id); return l; },
     removeTag(tag) { for (const l of [...leads]) if (l.tag === tag) net.remove(l); },

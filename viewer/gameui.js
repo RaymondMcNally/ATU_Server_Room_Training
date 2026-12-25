@@ -4,15 +4,16 @@
 //   bar:  { title, parts: [text…], tone, buttons: [{ label, fn, on }] }                 the strip at the top
 //   card: { title, tone, text: [text…], big, note, list: [{ mark, head, sub }], keypad: { len, label, go },
 //           field: { label, value, max, rows, onInput }, choices: [{ label, sub, fn, on, off }],
-//           buttons: [{ label, fn, primary, keep }], node: () => element, wide }          a panel over the room
+//           lines: [{ a, b }] (a table in small type), buttons: [{ label, fn, primary, keep }],
+//           node: () => element (page only), wide }                                       a panel over the room
 //   side: [{ head, sub, tone, fn }]                                                      a short list at the left
 // keypad.go(digits) returns a message if the number is wrong. A button's fn is given what was typed in the field. Everything is written as text, never as HTML,
 // because some of it is typed by players.
 
 const CSS = `
-#gbar{position:fixed;left:50%;transform:translateX(-50%);top:max(58px,var(--hd,58px));background:#101820f2;border:1px solid var(--teal);border-radius:10px;padding:6px 8px 6px 14px;display:none;align-items:center;gap:6px 12px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);z-index:3}
+#gbar{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;top:max(58px,var(--hd,58px));background:#101820f2;border:1px solid var(--teal);border-radius:10px;padding:6px 8px 6px 14px;display:none;align-items:center;gap:6px 12px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);z-index:3}
 #gbar b{color:var(--acc2);font-weight:600} #gbar .m{color:var(--ink);font-size:13px;font-variant-numeric:tabular-nums} #gbar .m+.m::before{content:"·";color:var(--mute);margin-right:12px}
-@media (max-width:759px){#gbar{left:12px;right:12px;transform:none;max-width:none;gap:5px 9px;padding:7px 10px} #gbar .m{font-size:12.5px} #gbar .m+.m::before{margin-right:9px}}
+@media (max-width:759px){#gbar{left:12px;right:12px;width:auto;max-width:none;gap:5px 9px;padding:7px 10px} #gbar .m{font-size:12.5px} #gbar .m+.m::before{margin-right:9px}}
 #gbar.warn{border-color:#ff7a6b} #gbar button{padding:5px 11px}
 #gcard{position:fixed;inset:var(--hd,56px) 0 0 0;background:#0009;display:none;place-items:center;z-index:6;padding:12px;overflow:auto}
 #gcard .gc{width:min(500px,100%);background:#141a22;border:1px solid var(--line);border-radius:14px;padding:20px 22px;max-height:100%;overflow:auto}
@@ -20,6 +21,8 @@ const CSS = `
 #gcard h3{margin:0 0 8px;font:500 20px/1.25 "Space Grotesk","Inter",system-ui,sans-serif} #gcard.bad h3{color:#ff8a7c} #gcard.good h3{color:#6fdc9a}
 #gcard p{margin:0 0 9px;color:#cdd3d9;line-height:1.5} #gcard .note{color:var(--mute);font-size:12.5px;margin-top:10px}
 #gcard .big{font:600 clamp(44px,12vw,68px)/1.1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;text-align:center;padding:14px 0 14px .14em;margin:10px 0 6px;background:#0c1117;border:1px solid var(--line);border-radius:12px;color:#fff}
+#gcard .big.long{font-size:clamp(24px,6.6vw,38px);letter-spacing:.04em;padding:14px 6px}
+#gcard .ln{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 22px;margin-top:10px} #gcard .ln div{display:flex;gap:10px;padding:5px 2px;border-bottom:1px solid #222b35;font-size:13.5px} #gcard .ln span:first-child{color:var(--mute);min-width:58px;white-space:nowrap}
 #gcard .err{color:#ffb4a8;min-height:1.4em;margin:8px 0 0;text-align:center;font-size:13.5px}
 #gcard .kl{color:var(--mute);font-size:13px;text-align:center;margin:10px 0 6px}
 #gcard .kd{display:flex;gap:8px;justify-content:center} #gcard .kd span{width:46px;height:56px;border:1px solid #3a4552;border-radius:9px;background:#0c1117;display:grid;place-items:center;font:600 28px ui-monospace,Menlo,monospace;color:#fff} #gcard .kd span.at{border-color:var(--teal)}
@@ -43,7 +46,7 @@ export function createGameUI({ changed = () => {} } = {}) {
   const bar = el('div'); bar.id = 'gbar'; bar.setAttribute('role', 'status'); const wrap = el('div'); wrap.id = 'gcard'; wrap.setAttribute('role', 'dialog'); document.body.append(bar, wrap);
   new ResizeObserver(() => { const s = document.documentElement.style; s.setProperty('--hud', bar.offsetHeight ? bar.offsetHeight + 6 + 'px' : '0px'); s.setProperty('--hudw', bar.offsetWidth + 'px'); }).observe(bar);
   const side = el('div'); side.id = 'gside'; document.body.append(side);
-  let B = null, K = null, L = null, typed = '', err = '', busy = false;
+  let B = null, K = null, L = null, typed = '', err = '', busy = false, early = [];
 
   function setBar(b) {
     const same = B && b && B.title === b.title && B.tone === b.tone && JSON.stringify((B.buttons || []).map(x => [x.label, !!x.on])) === JSON.stringify((b.buttons || []).map(x => [x.label, !!x.on]));
@@ -62,12 +65,12 @@ export function createGameUI({ changed = () => {} } = {}) {
     if (same) { [...side.children].forEach((b, i) => { const x = b.lastChild; if (x.textContent !== list[i].sub) x.textContent = list[i].sub; }); return; }
     side.replaceChildren(...list.map((q, i) => { const b = el('button', q.tone || ''); b.append(el('b', '', q.head), el('small', '', q.sub)); b.onclick = () => L?.[i]?.fn(); return b; })); changed();
   }
-  function card(k) { K = k; typed = ''; err = ''; busy = false; draw(); changed(); }
+  function card(k) { K = k; typed = ''; err = ''; busy = false; early = []; draw(); changed(); }
   function press(b) { const k = K; if (!b.keep) { K = null; draw(); } b.fn?.(k?.field?.value); if (K === k) draw(); changed(); }
   function key(ch) {
-    const P = K?.keypad; if (!P || busy) return; err = '';
+    const P = K?.keypad; if (!P) return; if (busy) { early.push(ch); return; } err = '';
     typed = ch === 'back' ? typed.slice(0, -1) : (typed + ch).slice(0, P.len);
-    if (typed.length === P.len) { busy = true; const k = K; setTimeout(() => { busy = false; if (K !== k) return; const m = P.go(typed); if (K === k) { err = m || ''; typed = ''; draw(); } changed(); }, 180); }
+    if (typed.length === P.len) { busy = true; const k = K; setTimeout(() => { busy = false; if (K !== k) return; const q = early, m = P.go(typed); if (K === k) { err = m || ''; typed = ''; early = []; draw(); } else if (K?.keypad) q.forEach(key); changed(); }, 180); }          // a long code comes in parts: keep what was typed while this part was being checked
     drawKeys(); changed();
   }
   function drawKeys() {
@@ -79,7 +82,7 @@ export function createGameUI({ changed = () => {} } = {}) {
     wrap.style.display = K ? 'grid' : 'none'; wrap.className = K?.tone || ''; wrap.replaceChildren(); if (!K) return;
     const c = el('div', 'gc' + (K.wide ? ' wide' : '')); wrap.append(c); c.append(el('h3', '', K.title));
     for (const t of K.text || []) c.append(el('p', '', t));
-    if (K.big) c.append(el('div', 'big', K.big));
+    if (K.big) c.append(el('div', 'big' + (K.big.length > 6 ? ' long' : ''), K.big));
     if (K.keypad) {
       c.append(el('div', 'kl', K.keypad.label)); const kd = el('div', 'kd'); for (let i = 0; i < K.keypad.len; i++) kd.append(el('span')); c.append(kd, el('div', 'err'));
       const kp = el('div', 'kp'); for (const ch of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0']) { const b = el('button', '', ch === 'back' ? '⌫' : ch); if (ch === 'back') b.setAttribute('aria-label', 'Delete'); b.onclick = () => key(ch); kp.append(b); } c.append(kp); drawKeys();
@@ -87,6 +90,7 @@ export function createGameUI({ changed = () => {} } = {}) {
     if (K.node) c.append(K.node());
     if (K.choices) { const g = el('div', 'ch' + (K.choices.length > 3 && !K.choices.some(q => q.sub) ? ' two' : '')); for (const q of K.choices) { const b = el('button', q.on ? 'on' : ''); b.append(el('b', '', q.label)); if (q.sub) b.append(el('small', '', q.sub)); b.disabled = !!q.off; b.onclick = () => press({ ...q, keep: q.keep }); g.append(b); } c.append(g); }
     if (K.list) { const u = el('ul', 'ls'); for (const q of K.list) { const li = el('li'); li.append(el('span', 'mk ' + (q.tone || ''), q.mark), el('span', '', q.head), el('small', '', q.sub || '')); u.append(li); } c.append(u); }
+    if (K.lines) { const u = el('div', 'ln'); for (const q of K.lines) { const r = el('div'); r.append(el('span', '', q.a), el('span', '', q.b)); u.append(r); } c.append(u); }
     if (K.field) {
       const f = K.field, lb = el('label', 'fl', f.label), t = el(f.rows ? 'textarea' : 'input'); if (f.rows) t.rows = f.rows; t.maxLength = f.max || 400; t.value = f.value || ''; t.placeholder = f.hint || '';
       t.oninput = () => { f.value = t.value; f.onInput?.(t.value); }; t.onkeydown = e => e.stopPropagation(); lb.append(t); c.append(lb);

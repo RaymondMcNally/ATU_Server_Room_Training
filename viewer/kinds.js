@@ -32,3 +32,7 @@ export function nameDevices(devs) {
   }
   return devs;
 }
+
+// What runs on the servers, how many people notice when it stops, and whether its name is a plural
+const SERVICE = { web: ['The website', 120], app: ['Student records', 80, 1], db: ['The databases', 150, 1], file: ['File storage', 100], vm: ['The virtual machines', 60, 1], mail: ['Email', 140], dc: ['Sign-in', 200], bkp: ['Backup', 0], mon: ['Monitoring', 0], dev: ['The development server', 10], lab: ['The lab computers', 40, 1], print: ['Printing', 25] };
+export const serviceOf = (d) => SERVICE[(d.hostname || '').match(/^atu-([a-z]+)\d/)?.[1]] || ['The service', 20];

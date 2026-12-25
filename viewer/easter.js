@@ -80,6 +80,7 @@ export function initEaster(ctx) {
   }
 
   // ---- state
+  let secs = SECONDS, gone = null;                                  // escape() can give him less time, and wants to know when he is gone
   let state = 'closed', t = 0, hop = null, pause = 0, endsAt = 0, flapK = 0, flapTarget = 0, puffT = -1;
   const pos = new THREE.Vector3(), yaw = { v: 0 };
   const start = () => {
@@ -117,7 +118,7 @@ export function initEaster(ctx) {
         hop = null; bodyPivot.rotation.x = 0; pause = 0.15 + Math.random() * (Math.random() < 0.2 ? 1.6 : 0.5);
         if (state === 'emerging') {                                                    // on the rim: now down to the floor
           state = 'leaping'; const land = C.clone().addScaledVector(N, S.z / 2 + 0.35); land.y = 0; beginHop(land, 0.22, 0.55);
-        } else if (state === 'leaping') { state = 'roaming'; endsAt = performance.now() + SECONDS * 1000; }   // real seconds, even if frames drop
+        } else if (state === 'leaping') { state = 'roaming'; endsAt = performance.now() + secs * 1000; }   // real seconds, even if frames drop
       }
     } else if (state === 'roaming') {
       pause -= dt;
@@ -134,7 +135,7 @@ export function initEaster(ctx) {
     if (state === 'vanish') {
       puffT += dt; rabbit.scale.setScalar(Math.max(0, 1 - puffT * 3));
       puffs.forEach(p => { p.position.addScaledVector(p.userData.v, dt); p.userData.v.multiplyScalar(1 - dt * 2); p.scale.setScalar(0.6 + puffT * 2.2); p.material.opacity = Math.max(0, 0.85 - puffT * 1.1); });
-      if (puffT > 0.8) { rabbit.visible = false; puffs.forEach(p => p.visible = false); state = 'open'; ctx.changed?.(); }
+      if (puffT > 0.8) { rabbit.visible = false; puffs.forEach(p => p.visible = false); state = 'open'; ctx.changed?.(); const f = gone; gone = null; secs = SECONDS; f?.(); }
     }
   }
   return {
@@ -142,7 +143,11 @@ export function initEaster(ctx) {
     label: () => state === 'open' ? 'Close the box' : state === 'closed' ? 'Open the box' : `${NAME} is out!`,
     busy: () => !['open', 'closed'].includes(state),
     toggle() { if (state === 'open') close(); else start(); ctx.changed?.(); },
+    escape(seconds, done) { if (!['open', 'closed'].includes(state)) { done?.(); return; } secs = seconds; gone = done; start(); ctx.changed?.(); },      // for a game: out he comes
+    box: () => ({ center: C.clone(), normal: N.clone(), rack: d.rack, name: NAME }),
     update,
     get state() { return state; },
+    get at() { return rabbit.visible ? pos.toArray() : null; },
+    pose(x, z, a) { hop = null; bodyPivot.rotation.x = 0; pos.set(x, 0, z); rabbit.position.copy(pos); yaw.v = rabbit.rotation.y = a; },          // for taking his picture
   };
 }

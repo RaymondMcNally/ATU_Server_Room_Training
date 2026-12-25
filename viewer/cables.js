@@ -121,6 +121,8 @@ export function initCables(ctx) {
   const other = (l, id, port) => l.ends.find(e => e && !(e.id === id && e.port === port));
   const metres = (m) => (m < 9.9 ? (Math.ceil(m * 10 - 0.01) / 10).toFixed(1) : Math.ceil(m)) + ' m';
   const btn = (label, fn, on) => { const b = document.createElement('button'); b.textContent = label; if (on) b.className = 'on'; b.onclick = fn; return b; };
+  // Sabotage: how the traced lead compares with the records, as a sentence
+  const recordOf = () => { if (!tracedAt) return ''; const i = tracedAt.lastIndexOf(':'), t = ctx.record?.(tracedAt.slice(0, i), +tracedAt.slice(i + 1)) || ''; return t && t.slice(2, 3).toUpperCase() + t.slice(3) + '. '; };
   function drawBar() {
     const held = net.held(), l = held || traced; document.body.classList.toggle('leading', !!l); bar.style.display = l && !document.body.classList.contains('scan') ? 'flex' : 'none'; if (!l) return;
     bar.replaceChildren(); const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = '#' + l.colour.toString(16).padStart(6, '0');
@@ -131,7 +133,7 @@ export function initCables(ctx) {
       bt.append(btn('Put lead away', drop));
     } else {
       const q = about(l); a.textContent = `${net.label(l.ends[0])} → ${net.label(l.ends[1])}`;
-      s.textContent = `Route: ${q.via}. About ${metres(q.len)}: use a ${q.buy} m lead.${net.up(l.ends[0].id, l.ends[0].port) ? '' : ' Link is down: one plug is loose.'}`;
+      s.textContent = `${recordOf()}Route: ${q.via}. About ${metres(q.len)}: use a ${q.buy} m lead.${net.up(l.ends[0].id, l.ends[0].port) ? '' : ' Link is down: one plug is loose.'}`;
       const sel = ctx.getSel()?.name, far = l.ends[0].id === sel ? 1 : 0;
       bt.append(btn('Go to other end', () => goEnd(l.ends[far])), btn('Whole route', () => whole(l)), btn('Close', () => { untrace(); }));
     }
@@ -177,6 +179,11 @@ export function initCables(ctx) {
     if (q && q.lead.ends[q.i].loose) { net.reseat(id, port); emit('reseat', port); trace(q.lead, `${id}:${port}`); return `Port ${port}: loose plug pushed home until it clicked – link up`; }
     if (held) {
       if (q && q.lead === held) { const back = held.was && ctx.putBack?.(held); drop(); return back ? null : 'Lead unplugged and put away'; }
+      if (q && ctx.exchange?.()) {                                    // Sabotage: this one goes in, and the lead that was there is in your hand
+        const out = q.lead; net.unplug(id, port); net.plug(held, id, port); preview = null; traced = null; tracedAt = null; rebuild();
+        emit(out.own ? 'unplug_own' : 'unplug', port); emit(held.own ? 'plug' : 'replug', port); const k = linkKey(held); for (const e of held.ends) ctx.emit(e.id, 'link', k);
+        return `The lead in your hand is now in port ${port}. The one that was there is in your hand`;
+      }
       if (q) return ctx.secret?.() ? `Port ${port} is in use. Pick a free port` : `Port ${port} is in use (it goes to ${net.label(other(q.lead, id, port))}). Pick a free port`;
       net.plug(held, id, port); preview = null; trace(held, null);
       const info = about(held); emit(held.own ? 'plug' : 'replug', port);
@@ -188,7 +195,7 @@ export function initCables(ctx) {
       const own = q.lead.own; net.unplug(id, port); traced = null; tracedAt = null; emit(own ? 'unplug_own' : 'unplug', port); rebuild();
       return `Port ${port} unplugged. The end is in your hand: tap another port, or put the lead away`;
     }
-    trace(q.lead, `${id}:${port}`); return `Port ${port} goes to ${net.label(other(q.lead, id, port))}. Tap the port again to unplug it`;
+    trace(q.lead, `${id}:${port}`); return `Port ${port} goes to ${net.label(other(q.lead, id, port))}${ctx.record?.(id, port) ?? ''}. Tap the port again to unplug it`;
   }
   net.tap = tap;
   net.on((ids) => { for (const id of ids) dev.get(id)?.userData.model.model.ports?.sync(); touch(); });
@@ -246,7 +253,7 @@ export function initCables(ctx) {
     portTip(id, port) { const q = net.at(id, port); if (!q) return net.held() ? `Port ${port}: free, tap to connect` : `Port ${port}: free`; const t = other(q.lead, id, port); if (t && ctx.secret?.()) return `Port ${port}: in use`; return `Port ${port} → ${t ? net.label(t) : 'lead in your hand'}`; },
     vrInfo() {
       const h = net.held(); if (h) return { held: true, title: 'Lead in hand', text: `Plugged into ${net.label(h.ends.find(Boolean))}. Point at the port for the other end and pull the trigger.` };
-      if (!traced) return null; const q = about(traced); return { held: false, title: 'Patch lead', text: `${net.label(traced.ends[0])} to ${net.label(traced.ends[1])}. Route: ${q.via}. About ${metres(q.len)}: use a ${q.buy} m lead.` };
+      if (!traced) return null; const q = about(traced); return { held: false, title: 'Patch lead', text: `${net.label(traced.ends[0])} to ${net.label(traced.ends[1])}. ${recordOf()}Route: ${q.via}. About ${metres(q.len)}: use a ${q.buy} m lead.` };
     },
     _test: { all, hot, root, showing: () => showing().length, tris: () => (all.geometry.index?.count || 0) / 3 },
   };

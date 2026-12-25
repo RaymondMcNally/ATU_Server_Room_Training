@@ -14,6 +14,7 @@
 - Racks drawn in about 420 calls (was about 2,000), for headset frame rate
 - Game: Control Room and Floor (two players, joined only by numbers read aloud)
 - Game: On Call (one player, overlapping tickets, scored on uptime)
+- Game: Sabotage (two teams break and repair the room in turn, or one player against Ray the rabbit)
 - Name plates on the racks, front and back; "Read label" moves in close to a device's label
 - VR stage 1 (WebXR): room-scale, teleport, snap turn, controller and hand-pinch rays, wrist panel
 

@@ -7,6 +7,7 @@
 // This file makes the shift. viewer/floor.js runs it in the room, games/control.html runs the desk.
 import { classify } from './kinds.js';
 import { createNet, portCount, OWN_COLOUR } from './net.js';
+import { REPAIR } from './jobs.js';
 
 export const LEVELS = {
   1: { id: 1, name: 'Starter', jobs: 3, par: 12, blurb: 'Three jobs. Every alarm in the room is one of yours.' },
@@ -19,8 +20,8 @@ export const isCode = (s) => /^[1-9]\d{3}$/.test(s);
 export function newCode(level) { const n = (k) => Math.floor(Math.random() * k); return String((level - 1) * 3 + 1 + n(3)) + String(n(1000)).padStart(3, '0'); }
 export const PENALTY_INCIDENT = 3;             // a major incident counts as three mistakes
 
-const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
-const rng = (seed) => { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+export const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+export const rng = (seed) => { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 export const place = (d) => `rack ${d.rack}, U${d.u_bottom}${d.height_u > 1 ? '–U' + d.u_top : ''}`;
 
 // memory error logs name a bank; the board names a slot
@@ -53,9 +54,8 @@ const JOBS = {
     return {
       title: 'Failed disk', priority: 'P2', from: 'Server health alerts', targets: [d.id], faults: [[d.id, { drive: bay }]],
       ticket: [`A server with service tag ${d.serviceTag} says one of its disks has failed. It is still running, but the data has no protection left.`, 'The alert did not record which disk.', 'Replace the failed disk. The server must stay on.'],
-      stages: [[{ id: d.id, ev: 'drive_out_faulty' }], [{ id: d.id, ev: 'drive_replaced' }], [{ id: d.id, ev: 'bezel_on' }, { id: d.id, ev: 'return_rack' }]],
+      ...REPAIR.disk(d.id),
       asks: { drive_out_faulty: { q: 'Four spare disks are on the trolley. Which one does Control want?', kind: 'disk', part } },
-      judge: (id, e) => id === d.id && e === 'power_off' ? 'Shut the server down: disks can be swapped while it runs' : null,
       hints: ['Search the asset register for the service tag. It gives you the name, the rack and the U position.', `It is ${d.hostname}, in ${place(d)}. Ask the Floor to read the name label back to you before touching anything.`, `On the bench with the bezel off, one drive has an amber light. Ask which part of the front it is in: that decides the spare (${part} if it is in the ${where}).`],
       facts: { d, bay }, learn: ['Pull only the disk with the amber light. While one disk is missing, removing a second one loses all the data.'],
     };
@@ -70,9 +70,8 @@ const JOBS = {
     return {
       title: 'One power supply down', priority: 'P2', from: 'Power monitoring', targets: [d.id], faults: [[d.id, { psu: i }]],
       ticket: [`The power strips in rack ${rack} show a server drawing from only one of its two power supplies.`, 'The strips cannot tell us which server it is.', 'Find it, and replace the dead supply. Do not interrupt the service.'],
-      stages: [[{ id: d.id, ev: 'psu_out_faulty' }], [{ id: d.id, ev: 'psu_replaced' }], [{ id: d.id, ev: 'return_rack' }]],
+      ...REPAIR.psu(d.id),
       asks: { psu_out_faulty: { q: 'Which spare power supply does Control want?', kind: 'psu', part } },
-      judge: (id, e) => id === d.id && e === 'power_off' ? 'Shut the server down: a power supply can be swapped while it runs' : null,
       hints: ['Power supplies are at the back, in the hot aisle. Ask for the rack and U position of every amber light there: there are no name labels at the back.', c.level > 1 ? `Look each position up in the asset register, then check the notices: one of the alarms in ${rack} is already known.` : 'Look the position up in the asset register to get the name.', `It is ${d.hostname}, in ${place(d)}. On the bench, turn it around and pull the supply with the amber light. The spare is ${part}.`],
       facts: { d, i }, learn: ['Two power supplies share the load, so one can be changed with the server running. Pull the wrong one and the server goes off.'],
     };
@@ -85,9 +84,8 @@ const JOBS = {
     return {
       title: 'A server is overheating', priority: 'P1', from: 'Service desk', targets: [d.id], faults: [[d.id, { fan: i }]],
       ticket: [`The ${ROLE_NAMES[role]} service is slow. One of its ${total} servers is overheating because a fan has stopped.`, 'We do not know which server.', 'Find it and replace the fan. The server must stay on.'],
-      stages: [[{ id: d.id, ev: 'fan_out_faulty' }], [{ id: d.id, ev: 'fan_replaced' }], [{ id: d.id, ev: 'lid_closed' }, { id: d.id, ev: 'return_rack' }]],
+      ...REPAIR.fan(d.id),
       asks: { fan_out_faulty: { q: 'Which spare fan does Control want?', kind: 'fan', part } },
-      judge: (id, e) => id === d.id && e === 'power_off' ? 'Shut the server down: fans can be swapped while it runs' : null,
       hints: [`Their names all start with atu-${role}. Search the asset register for that, then send the Floor to each one to look for an amber strip.`, `It is ${d.hostname}, in ${place(d)}.`, `On the bench, take the top cover off. The failed fan has an amber light and is not turning. The spare is ${part}. The cover goes back on afterwards.`],
       facts: { d, i }, learn: ['Take out only the fan that has stopped. The others are working harder to cover for it.'],
     };
@@ -97,8 +95,7 @@ const JOBS = {
     return {
       title: 'Memory errors', priority: 'P3', from: 'System log', targets: [d.id], faults: [[d.id, { dimm: slot }]],
       ticket: [`${d.hostname} is logging memory errors in bank ${bank}.`, `Change ${change} is approved: this server may be shut down for the job.`, 'Reseat that memory module, put everything back, and power the server on again.'],
-      stages: [[{ id: d.id, ev: 'power_off' }], [{ id: d.id, ev: 'shroud_off' }], [{ id: d.id, ev: 'dimm', arg: slot }], [{ id: d.id, ev: 'shroud_on' }], [{ id: d.id, ev: 'lid_closed' }, { id: d.id, ev: 'return_rack' }], [{ id: d.id, ev: 'power_on' }]],
-      asks: {}, judge: (id, e, a) => id === d.id && e === 'dimm' && a !== slot ? `Reseated ${a}, which is not the one with the errors` : null,
+      ...REPAIR.memory(d.id, slot), asks: {},
       hints: ['The log gives a bank number, but the board uses slot names. The manual has a table to convert one to the other.', `${d.hostname} is in ${place(d)}. It has to be powered off with its front button before it is opened.`, `Bank ${bank} is slot ${slot}: beside CPU ${slot[5] === 'A' ? '1, on the left' : '2, on the right'}. Order: power off, bench, top cover, air shroud, module, shroud, cover, back in the rack, power on.`],
       facts: { d, slot, change }, learn: ['Memory can only be touched with the server off, and only with an approved change.'],
     };
@@ -109,8 +106,8 @@ const JOBS = {
     return {
       title: 'UPS battery alarm', priority: 'P2', from: 'Room sensor', targets: [d.id], faults: [[d.id, { battery: true }]],
       ticket: ['The sound sensor can hear a UPS alarm. A battery has failed its self-test.', 'The sensor cannot tell which UPS it is.', 'Find it and replace the failed battery. Keep the load running.'],
-      stages: [[{ id: d.id, ev: 'battery_out_faulty' }], [{ id: d.id, ev: 'battery_replaced' }], [{ id: d.id, ev: 'bezel_on' }, { id: d.id, ev: 'return_rack' }]],
-      asks: { battery_out_faulty: { q: 'Which spare battery does Control want?', kind: 'battery', part } }, judge: () => null,
+      ...REPAIR.ups(d.id),
+      asks: { battery_out_faulty: { q: 'Which spare battery does Control want?', kind: 'battery', part } },
       hints: ['The UPS units are at the bottom of the racks. Ask the Floor to read the name and the display of any that show an alarm.', c.level > 1 ? 'Check each name against the notices before anyone opens it.' : 'The name is on a label on the front.', `It is ${d.hostname}, in ${place(d)}. The spare depends on what the front looks like: this one needs ${part}.`],
       facts: { d }, learn: ['UPS batteries can be changed with the load running, because it is on mains power while you work.'],
     };

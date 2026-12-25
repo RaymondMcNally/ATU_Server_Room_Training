@@ -59,7 +59,21 @@ ticket says how many people are cut off now and how many will be if it is left, 
   class can all play the same shift and compare scores.
 - Tickets that are left too long get worse. Lost data takes two minutes to restore, and nothing the player does speeds it up.
 - The report charts the people cut off through the shift, and names the choices that cost the most.
-- The tickets, users and time limits are in `viewer/oncall.js` (`SHIFTS`, `SERVICE`, `TICKETS`).
+- The tickets and time limits are in `viewer/oncall.js` (`SHIFTS`, `TICKETS`); what runs on each server and how many people use
+  it is in `viewer/kinds.js` (`SERVICE`).
+
+**Sabotage** (two teams, or one player; 10 to 20 minutes; `viewer/index.html?game=sabotage`). One team breaks the room and writes
+the ticket, the other finds the faults and fixes them, and then they swap. The faster repair wins.
+- **Breaking:** 10 points and up to five faults. Select a device, choose “Break it”, and pick from what can go wrong with it: from
+  1 point (switched off) to 4 (two leads swapped, a loose memory module). The full list is `KINDS` in `viewer/mischief.js`.
+- **Handing over:** pass on the same screen or headset; or read out the 12-digit room code, which holds the faults; or send the
+  link (or its QR code), which carries the ticket too. Nothing is stored on a server. Both sides need the same room.
+- **Fixing:** “Records” shows what should be plugged into the selected device, and its log. Tapping a port says where its lead goes
+  and what the records say. With a lead in your hand, tapping a port in use exchanges the two leads. The game ends when every
+  fault is fixed and nothing else has been left out of place.
+- A hint adds 30 seconds, a mistake 1 minute, and an outage (the wrong server off, the last good power supply pulled) 3 minutes.
+- **Against Ray:** the rabbit from the cardboard box does the breaking, at three levels. A 4-digit number gives everyone the same
+  faults, and each level has a leaderboard. A room without an `easterEgg` in its `room.json` skips his entrance.
 
 ## Leaderboard
 The Scenarios page has a leaderboard of the fastest completed runs. Score = time + 30 s per hint + 60 s per
