@@ -1,0 +1,28 @@
+{
+ "_note": "What each device measures, for the viewer's Live data. Readings are simulated until a sensor is given a real address in live-data.json (docs/LIVE_DATA.md). 'normal' and 'limit' are [lowest, highest]; null means no limit. Air inlet: the ASHRAE recommended range and class A1 limit. The other limits are placeholders: replace them with the manufacturers' figures.",
+ "scale": [20, 55],
+ "kinds": {
+  "server": [
+   {"id": "exhaust", "name": "Exhaust air", "unit": "°C", "normal": [null, 50], "limit": [null, 60], "sim": {"typical": 37, "swing": 6, "fault": 27}},
+   {"id": "inlet", "name": "Inlet air", "unit": "°C", "normal": [18, 27], "limit": [15, 32], "sim": {"typical": 22, "swing": 2}},
+   {"id": "cpu", "name": "Processor", "unit": "°C", "normal": [null, 80], "limit": [null, 90], "sim": {"typical": 56, "swing": 9, "fault": 36}}
+  ],
+  "enclosure": [
+   {"id": "exhaust", "name": "Exhaust air", "unit": "°C", "normal": [null, 50], "limit": [null, 60], "sim": {"typical": 41, "swing": 4, "fault": 22}},
+   {"id": "inlet", "name": "Inlet air", "unit": "°C", "normal": [18, 27], "limit": [15, 32], "sim": {"typical": 22, "swing": 2}}
+  ],
+  "switch": [
+   {"id": "case", "name": "Inside the case", "unit": "°C", "normal": [null, 50], "limit": [null, 60], "sim": {"typical": 38, "swing": 4, "fault": 20}}
+  ],
+  "ups": [
+   {"id": "battery", "name": "Battery", "unit": "°C", "normal": [10, 30], "limit": [0, 40], "sim": {"typical": 25, "swing": 2, "fault": 14}}
+  ],
+  "battery": [
+   {"id": "battery", "name": "Battery", "unit": "°C", "normal": [10, 30], "limit": [0, 40], "sim": {"typical": 25, "swing": 2, "fault": 14}}
+  ],
+  "appliance": [
+   {"id": "case", "name": "Inside the case", "unit": "°C", "normal": [null, 50], "limit": [null, 60], "sim": {"typical": 33, "swing": 4, "fault": 22}}
+  ]
+ },
+ "objects": {}
+}

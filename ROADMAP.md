@@ -17,11 +17,13 @@
 - Game: On Call (one player, overlapping tickets, scored on uptime)
 - Game: Sabotage (two teams break and repair the room in turn, or one player against Ray the rabbit)
 - Name plates on the racks, front and back; "Read label" moves in close to a device's label
+- Live data: temperatures on the devices and a heat map, simulated or read from a real system (docs/LIVE_DATA.md)
 - VR stage 1 (WebXR): room-scale, teleport, snap turn, controller and hand-pinch rays, wrist panel
 
 ## Next
 - [ ] Check with the lecturers: A2 U40, A5 U38 and A5 U41 look like cable managers in the scan, not devices
 - [ ] Replace the made-up patching with the room's real patching record, if there is one
+- [ ] Live data: connect the first real sensors; check the limits in sensors.json; add BACnet, SNMP or MQTT if the systems need it
 - [ ] Test VR and AR on Quest 3 in the XR room; tune panel position, ray length, text size
 - [ ] Try AR alignment in the real server room; add QR-code alignment if the two-point method drifts
 - [ ] VR stage 2: grab-and-place parts by hand, physical buttons, mixed-reality passthrough placement
