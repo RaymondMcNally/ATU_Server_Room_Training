@@ -304,25 +304,25 @@
 </style>
 <!-- versions written by tools/stamp.py -->
 <script type="importmap">
-{"imports":{"../viewer/batch.js":"../viewer/batch.js?v=4828d4611b",
- "../viewer/cables.js":"../viewer/cables.js?v=4828d4611b",
- "../viewer/duo.js":"../viewer/duo.js?v=4828d4611b",
- "../viewer/easter.js":"../viewer/easter.js?v=4828d4611b",
- "../viewer/equipment.js":"../viewer/equipment.js?v=4828d4611b",
- "../viewer/floor.js":"../viewer/floor.js?v=4828d4611b",
- "../viewer/gameui.js":"../viewer/gameui.js?v=4828d4611b",
- "../viewer/jobs.js":"../viewer/jobs.js?v=4828d4611b",
- "../viewer/kinds.js":"../viewer/kinds.js?v=4828d4611b",
- "../viewer/leaderboard.js":"../viewer/leaderboard.js?v=4828d4611b",
- "../viewer/mischief.js":"../viewer/mischief.js?v=4828d4611b",
- "../viewer/net.js":"../viewer/net.js?v=4828d4611b",
- "../viewer/oncall.js":"../viewer/oncall.js?v=4828d4611b",
- "../viewer/patching.js":"../viewer/patching.js?v=4828d4611b",
- "../viewer/sabotage.js":"../viewer/sabotage.js?v=4828d4611b",
- "../viewer/scenarios.js":"../viewer/scenarios.js?v=4828d4611b",
- "../viewer/signs.js":"../viewer/signs.js?v=4828d4611b",
- "../viewer/vr.js":"../viewer/vr.js?v=4828d4611b",
- "../games/common.js":"../games/common.js?v=4828d4611b"}}
+{"imports":{"../viewer/batch.js":"../viewer/batch.js?v=fa6727219e",
+ "../viewer/cables.js":"../viewer/cables.js?v=fa6727219e",
+ "../viewer/duo.js":"../viewer/duo.js?v=fa6727219e",
+ "../viewer/easter.js":"../viewer/easter.js?v=fa6727219e",
+ "../viewer/equipment.js":"../viewer/equipment.js?v=fa6727219e",
+ "../viewer/floor.js":"../viewer/floor.js?v=fa6727219e",
+ "../viewer/gameui.js":"../viewer/gameui.js?v=fa6727219e",
+ "../viewer/jobs.js":"../viewer/jobs.js?v=fa6727219e",
+ "../viewer/kinds.js":"../viewer/kinds.js?v=fa6727219e",
+ "../viewer/leaderboard.js":"../viewer/leaderboard.js?v=fa6727219e",
+ "../viewer/mischief.js":"../viewer/mischief.js?v=fa6727219e",
+ "../viewer/net.js":"../viewer/net.js?v=fa6727219e",
+ "../viewer/oncall.js":"../viewer/oncall.js?v=fa6727219e",
+ "../viewer/patching.js":"../viewer/patching.js?v=fa6727219e",
+ "../viewer/sabotage.js":"../viewer/sabotage.js?v=fa6727219e",
+ "../viewer/scenarios.js":"../viewer/scenarios.js?v=fa6727219e",
+ "../viewer/signs.js":"../viewer/signs.js?v=fa6727219e",
+ "../viewer/vr.js":"../viewer/vr.js?v=fa6727219e",
+ "../games/common.js":"../games/common.js?v=fa6727219e"}}
 </script>
 </head>
 <body>
@@ -343,7 +343,7 @@
         <p class="index-meta">Training<br><b id="count-label">0</b> scenarios</p>
       </div>
       <p class="intro">Fault-finding exercises that run in any of the rooms. A ticket names a host or a symptom, never a rack position: find the equipment from its labels and fault lights, then carry out the fix in the right order. Every run picks a different device, and the debrief explains what a technician would do and why.</p>
-      <p class="intro" style="margin-top:12px">Ready for more? The <a href="../games/index.html" style="color:var(--teal);text-decoration:underline;text-underline-offset:3px">games</a> put the same faults on a shift with other people and a clock.</p>
+      <p class="intro" style="margin-top:12px">New to this? Every scenario has a <a href="../walkthroughs/index.html" style="color:var(--teal);text-decoration:underline;text-underline-offset:3px">walkthrough</a>: a video from the ticket to the debrief, with written steps. Ready for more? The <a href="../games/index.html" style="color:var(--teal);text-decoration:underline;text-underline-offset:3px">games</a> put the same faults on a shift with other people and a clock.</p>
       <div class="controls">
         <div class="search" id="search">
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -420,6 +420,7 @@ const roomsFor = s => ROOMS.filter(p => !Array.isArray(p.scenarios) || p.scenari
 const roomURL = (p, s, full) => `../viewer/index.html?room=${p.campus.id}/${encodeURIComponent(p.viewer)}${full ? '' : '&embed'}&scenario=${encodeURIComponent(s.id)}`;
 
 const DATA = SCENARIO_INFO;
+const WALKS = await fetch('../walkthroughs/walkthroughs.json', { cache:'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));      // which scenarios have a video
 $('count-label').textContent = DATA.length;
 const state = { q:'', level:'All', eq:'All' };
 function chip(row, axis, label, val, count){
@@ -483,6 +484,7 @@ function open(s, trigger, fromHash){
   vRail.innerHTML = `<div class="r-author">${esc(s.title)}</div><div class="r-title">${esc(s.level)} · about ${esc(s.mins)} minutes</div>
     <dl class="v-meta"><dt>Equipment</dt><dd>${esc(s.equipment)}</dd><dt>Practises</dt><dd>${esc(s.skill)}</dd></dl>
     <p class="r-notes-h">The task</p><p class="r-notes">${esc(s.blurb)}</p>
+    ${WALKS[s.id] ? `<a class="r-doc" style="margin:14px 0 18px" href="../walkthroughs/index.html#${esc(s.id)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg><span><b>Watch the walkthrough</b><small>${Math.floor(Math.round(WALKS[s.id].seconds) / 60)}:${String(Math.round(WALKS[s.id].seconds) % 60).padStart(2, '0')} video, with written steps</small></span></a>` : ''}
     <p class="steps-h">How it runs</p><ol class="steps"><li>Read the ticket: it names a host or a symptom, not a rack.</li><li>Find the device from its hostname label, the Devices list (the asset register) and its fault lights.</li><li>Carry out the fix in the right order, on the rack or on the workbench.</li><li>Read the debrief. Use Hint if you're stuck; hints and mistakes are counted.</li></ol>
     <p class="r-docs-h">Fastest times</p><ul class="r-lb" id="r-lb"><li><span>Loading…</span><span></span></li></ul>
     <p class="r-docs-h">Rooms with this scenario</p><div class="r-rooms">${rooms.map(p => `<button type="button" data-room="${ROOMS.indexOf(p)}"><span>${esc(p.title)}</span><small>${esc(p.campus.name)}${p.studio ? ' · ' + esc(p.studio) : ''}</small></button>`).join('') || '<p class="r-notes empty-note">None yet.</p>'}</div>`;

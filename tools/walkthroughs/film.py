@@ -175,7 +175,7 @@ async def main():
             if len(r['steps']) != S['total']: print(f"  {sid}: set total to {len(r['steps'])}"); assert stills
             print(f"{sid}: {r['seconds']} s, {len(r['steps'])} steps, {f.shots} pictures ({f.drawn} drawn in 3D) in {time.time() - t:.0f} s", errs, flush=True)
             if not stills:
-                (dst / f'{sid}.jpg').write_bytes((HERE / 'stills' / f"{sid}_{S.get('poster', '00')}.jpg").read_bytes())
+                subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(HERE / 'stills' / f"{sid}_{S.get('poster', '00')}.jpg"), '-vf', 'scale=1120:-1:flags=lanczos', '-q:v', '4', str(dst / f'{sid}.jpg')], check=True)
                 all_ = json.loads(jf.read_text()) if jf.exists() else {}
                 all_[sid] = {k: S[k] for k in ('title', 'level', 'equipment', 'about', 'remember', 'kind') if k in S} | r
                 jf.write_text(json.dumps({k: all_[k] for k in list(scripts.SCRIPTS) if k in all_}, indent=1, ensure_ascii=False) + '\n')

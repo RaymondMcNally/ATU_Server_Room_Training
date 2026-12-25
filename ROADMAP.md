@@ -12,6 +12,7 @@
 - Every device type modelled in Blender, full versions for browsers and light ones for headsets
 - Patch leads: plug in, trace, unplug and re-route between any two ports; routes and lead lengths shown; also in VR
 - Racks drawn in about 420 calls (was about 2,000), for headset frame rate
+- Walkthroughs: a filmed video of every scenario, with written steps (tools/walkthroughs)
 - Game: Control Room and Floor (two players, joined only by numbers read aloud)
 - Game: On Call (one player, overlapping tickets, scored on uptime)
 - Game: Sabotage (two teams break and repair the room in turn, or one player against Ray the rabbit)

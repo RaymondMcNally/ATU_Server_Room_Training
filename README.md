@@ -14,6 +14,7 @@ to add another room.
     index.html                     Hub: campus catalogues, live scan, intro, scenarios
     sligo/  letterkenny/  galway/  Campus catalogues: index.html + projects.json (one entry per room)
     scenarios/                     Scenarios section (reads the list from viewer/scenarios.js)
+    walkthroughs/                  Walkthroughs section: a video of every scenario, with written steps
     games/                         Games section, and the laptop page for Control Room and Floor
     viewer/                        The room viewer: training model, scan, combined, bench, VR, AR, scenarios
     models/<campus>/<room>/        A room: room.json, model, scans, preview.sog (made with tools/)
@@ -34,6 +35,17 @@ to add another room.
 
 The editor keeps its settings and token separate from the Design Archive's, so publishing here never
 touches the archive repo, even though both sites are on the same domain.
+
+## Walkthroughs
+`walkthroughs/index.html` has a video of every scenario from the ticket to the debrief, with its steps written beside it. Choosing a
+step goes to that moment. Each video can be linked to on its own (`walkthroughs/index.html#raid`), and the `.mp4` files can be put
+straight into Canvas. They have captions and no sound.
+- The videos are filmed from the viewer itself by a script, so they can be made again when the viewer changes. What happens in each
+  one, and every caption and written step, is in `tools/walkthroughs/scripts.py`.
+- `python3 tools/walkthroughs/film.py --stills` takes one picture per step, to check first (about 20 seconds a scenario);
+  `python3 tools/walkthroughs/film.py raid` films one. The page is built from `walkthroughs/walkthroughs.json`, which the script writes.
+- Needs Python with Playwright, Chrome and ffmpeg, and the site running locally (`python3 -m http.server 8771`). A minute of video
+  takes about ten minutes to film without a graphics card.
 
 ## Games
 The games run the same faults and repairs in the same rooms. Start them from the Games page (`games/index.html`).

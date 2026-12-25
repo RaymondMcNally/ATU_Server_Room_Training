@@ -1,0 +1,448 @@
+{
+ "raid": {
+  "title": "Degraded RAID array",
+  "level": "Beginner",
+  "equipment": "Servers",
+  "about": "A disk has failed in a server that keeps copies of its data across several disks. It is still running, but one more failure would lose everything. The walkthrough finds the server from its name, checks it, and changes the disk with the server on.",
+  "remember": [
+   "Pull only the disk with the amber light, and only if it is the bay in the alert.",
+   "Never have two disks out of the same array.",
+   "Don’t switch the server off: these disks are made to be changed live."
+  ],
+  "steps": [
+   {
+    "t": 3.5,
+    "text": "Open Scenarios and start “Degraded RAID array”.",
+    "more": "Every run picks a different device, so the names and numbers in your run will not match the ones here."
+   },
+   {
+    "t": 9.4,
+    "text": "Read the ticket. It names a server and a disk, but not where the server is.",
+    "more": "The alert comes from the monitoring system. “Physical Disk 0:1:6” means bay 6. The server has to stay online, so nobody is going to switch it off."
+   },
+   {
+    "t": 17.2,
+    "text": "Look the name up in Devices, which works like the asset register.",
+    "more": "Type part of the name and tap the result: the view moves to that server. Its rack and U position are in the panel."
+   },
+   {
+    "t": 25.9,
+    "text": "Check the label before you touch anything. The amber strip says this server has a fault.",
+    "more": "“Read label” moves in close. If the name on the front is not the name on the ticket, stop."
+   },
+   {
+    "t": 32.9,
+    "text": "Put it on the workbench. It slides out on its rails and stays switched on.",
+    "more": "Disks can be changed while a server is running. Switching this one off would count as a mistake."
+   },
+   {
+    "t": 39.5,
+    "text": "Take off the front bezel to reach the disks.",
+    "more": "The bezel is the front cover. It is set down on the bench beside the server."
+   },
+   {
+    "t": 44.6,
+    "text": "Find the disk with the amber light. It should be the bay named in the ticket: bay 6.",
+    "more": "Two things agree here, the number in the alert and the light on the disk. Check both before you pull anything."
+   },
+   {
+    "t": 52.3,
+    "text": "Tap it to press the release button and pull it out.",
+    "more": "Pull only this one. With one disk already failed, taking out a healthy disk loses all the data, and the run ends."
+   },
+   {
+    "t": 57.4,
+    "text": "Tap it again to fit the new disk. Its light turns green and the array starts to rebuild.",
+    "more": "The server copies the missing data onto the new disk by itself. It takes hours on a real server, but needs nothing from you."
+   },
+   {
+    "t": 65.1,
+    "text": "Put the bezel back on and return the server to its rack.",
+    "more": "A server can’t go back in its rack while parts of it are still on the bench."
+   },
+   {
+    "t": 71.0,
+    "text": "The debrief gives your time, hints and mistakes, and what to remember.",
+    "more": "Add a nickname to go on the leaderboard, or choose “Try again” to do it with a different device."
+   }
+  ],
+  "seconds": 80.3
+ },
+ "psu": {
+  "title": "Power supply failure",
+  "level": "Beginner",
+  "equipment": "Servers",
+  "about": "Servers have two power supplies so that one can fail without anyone noticing. This one has lost its spare. The walkthrough finds the amber light from the hot aisle, matches it to the server on the ticket, and changes the supply with the server running.",
+  "remember": [
+   "Find the failed supply by its light before you touch anything.",
+   "Pulling the good one switches the server off.",
+   "There are no names at the back: use the U position."
+  ],
+  "steps": [
+   {
+    "t": 3.5,
+    "text": "Open Scenarios and start “Power supply failure”.",
+    "more": "Every run picks a different device, so the names and numbers in your run will not match the ones here."
+   },
+   {
+    "t": 9.5,
+    "text": "Read the ticket. One of a server’s two power supplies has failed, and it is running on the other.",
+    "more": "There is no backup left: if the second supply goes, so does the server. The ticket asks you not to interrupt the service."
+   },
+   {
+    "t": 17.5,
+    "text": "Power supplies are at the back, so look from the hot aisle. One light in this rack is amber.",
+    "more": "The hot aisle runs between the two rows, behind the equipment. Healthy supplies show a green light."
+   },
+   {
+    "t": 26.2,
+    "text": "There are no name labels at the back. Find the server from the ticket in Devices.",
+    "more": "Compare the U position in the panel with where you saw the amber light. They should be the same server."
+   },
+   {
+    "t": 35.0,
+    "text": "Put it on the workbench. The second supply keeps it running.",
+    "more": "Supplies like these can be changed while the server is on. That is why it has two."
+   },
+   {
+    "t": 40.1,
+    "text": "Turn it around to reach the back.",
+    "more": "On the bench you work on the server from any side."
+   },
+   {
+    "t": 45.2,
+    "text": "Find the supply with the amber light: PSU 2, as the ticket says.",
+    "more": "Pulling the other one would switch the server off, because this one is already dead."
+   },
+   {
+    "t": 51.0,
+    "text": "Tap it to pull it out.",
+    "more": "On a real server you press the coloured latch and pull the handle."
+   },
+   {
+    "t": 55.5,
+    "text": "Tap it again to fit the spare. Its light turns green, and both supplies share the load.",
+    "more": "The server is protected again: either supply can now fail without anyone noticing."
+   },
+   {
+    "t": 62.9,
+    "text": "Return the server to its rack."
+   },
+   {
+    "t": 66.7,
+    "text": "The debrief gives your time, hints and mistakes, and what to remember.",
+    "more": "Add a nickname to go on the leaderboard, or choose “Try again” to do it with a different device."
+   }
+  ],
+  "seconds": 74.8
+ },
+ "fan": {
+  "title": "Overheating server",
+  "level": "Intermediate",
+  "equipment": "Servers",
+  "about": "A fan has stopped and the temperature is rising. The walkthrough opens the server while it is running, finds the still fan among the six, replaces it, and closes the cover quickly so the air flows properly again.",
+  "remember": [
+   "Take out only the fan that has stopped.",
+   "The cover is part of the cooling: don’t leave it off.",
+   "Fans can be changed with the server on."
+  ],
+  "steps": [
+   {
+    "t": 3.5,
+    "text": "Open Scenarios and start “Overheating server”.",
+    "more": "Every run picks a different device, so the names and numbers in your run will not match the ones here."
+   },
+   {
+    "t": 9.5,
+    "text": "Read the ticket. Fan 3 has stopped and the server is getting hotter.",
+    "more": "“RPM is 0” means the fan is not turning. The ticket says fans can be changed with the server on."
+   },
+   {
+    "t": 17.2,
+    "text": "Find the server in Devices.",
+    "more": "The ticket gives a name, never a rack. Finding the right machine is part of the job."
+   },
+   {
+    "t": 25.4,
+    "text": "Check the label. The strip along the bottom is amber on this server and blue on the healthy ones.",
+    "more": "Several servers look the same. The label is the only thing that says which one this is."
+   },
+   {
+    "t": 33.4,
+    "text": "Put it on the workbench. Leave it switched on.",
+    "more": "The other fans keep it cool while you work, as long as you don’t take too long."
+   },
+   {
+    "t": 37.8,
+    "text": "Take off the top cover.",
+    "more": "The cover also steers the air through the server, so it should not stay off for long."
+   },
+   {
+    "t": 42.4,
+    "text": "Five fans are spinning. Fan 3 is still, and its light is amber.",
+    "more": "A 2U server has a row of six fans across the middle. They are numbered from the left as you face the front."
+   },
+   {
+    "t": 48.3,
+    "text": "Tap it to lift it out.",
+    "more": "Take out only the one that has stopped. The others are working harder to cover for it."
+   },
+   {
+    "t": 52.3,
+    "text": "Tap it again to drop in the new fan. It spins up and its light turns green.",
+    "more": "The server notices the new fan by itself."
+   },
+   {
+    "t": 59.6,
+    "text": "Refit the cover and return the server to its rack.",
+    "more": "With the cover on, the air goes where it should again."
+   },
+   {
+    "t": 66.6,
+    "text": "The debrief gives your time, hints and mistakes, and what to remember.",
+    "more": "Add a nickname to go on the leaderboard, or choose “Try again” to do it with a different device."
+   }
+  ],
+  "seconds": 76.0
+ },
+ "dimm": {
+  "title": "Memory errors",
+  "level": "Intermediate",
+  "equipment": "Servers",
+  "about": "A server is logging errors from one memory module. Unlike disks and fans, memory can only be touched with the server off, so this job has an approved shutdown. The order of work matters: power off, cover, shroud, module, shroud, cover, power on.",
+  "remember": [
+   "No approved change, no shutdown.",
+   "Reseat exactly the module named in the log.",
+   "The air shroud goes back before the cover."
+  ],
+  "steps": [
+   {
+    "t": 3.5,
+    "text": "Open Scenarios and start “Memory errors”.",
+    "more": "Every run picks a different device, so the names and numbers in your run will not match the ones here."
+   },
+   {
+    "t": 9.5,
+    "text": "Read the ticket. One memory module is making errors, and the shutdown has been approved.",
+    "more": "The change number matters. Nobody switches off a live server without an approved change."
+   },
+   {
+    "t": 17.3,
+    "text": "Find the server in Devices."
+   },
+   {
+    "t": 25.5,
+    "text": "Check the label carefully. You are about to switch this server off.",
+    "more": "Switching off the wrong server is an outage, and the run ends."
+   },
+   {
+    "t": 31.6,
+    "text": "Press the power button and let the lights go out. Memory is never touched while a server is running.",
+    "more": "Disks, fans and power supplies can be changed live. Memory, processors and cards can’t: it would crash the server and could damage it."
+   },
+   {
+    "t": 39.7,
+    "text": "Now put it on the workbench."
+   },
+   {
+    "t": 43.7,
+    "text": "Take off the top cover, then lift out the black air shroud.",
+    "more": "The shroud guides air over the processors and memory. The slots are underneath it."
+   },
+   {
+    "t": 50.8,
+    "text": "Find the slot named in the ticket: A3. The A slots belong to CPU 1, on the left.",
+    "more": "The slot names are printed on the board and on the label inside the cover."
+   },
+   {
+    "t": 58.5,
+    "text": "Tap the module to open the clips and seat it again.",
+    "more": "A module that is not fully home is a common cause of memory errors. Do only the one in the log."
+   },
+   {
+    "t": 63.6,
+    "text": "Put the shroud back first, then the cover.",
+    "more": "Without the shroud, the processors and memory overheat."
+   },
+   {
+    "t": 70.5,
+    "text": "Return it to the rack and press the power button. The job isn’t finished until it is running again.",
+    "more": "The service comes back when the server has started, so this step is part of the fix."
+   },
+   {
+    "t": 76.6,
+    "text": "The debrief gives your time, hints and mistakes, and what to remember.",
+    "more": "Add a nickname to go on the leaderboard, or choose “Try again” to do it with a different device."
+   }
+  ],
+  "seconds": 86.1
+ },
+ "ups": {
+  "title": "UPS battery alarm",
+  "level": "Beginner",
+  "equipment": "Power",
+  "about": "A room sensor has heard a battery alarm, but can’t say which UPS it is. The walkthrough looks along the bottom of the racks for the amber light, reads the display, and changes the battery while the equipment carries on running from the mains.",
+  "remember": [
+   "Read the display and the name: the units look alike.",
+   "The load stays on mains power while you change the battery.",
+   "Check the self-test has passed before you leave."
+  ],
+  "steps": [
+   {
+    "t": 3.5,
+    "text": "Open Scenarios and start “UPS battery alarm”.",
+    "more": "Every run picks a different device, so the names and numbers in your run will not match the ones here."
+   },
+   {
+    "t": 9.6,
+    "text": "Read the ticket. A UPS has a failed battery, but the alarm doesn’t say which one.",
+    "more": "A UPS is a battery backup. It keeps the equipment running through a short power cut."
+   },
+   {
+    "t": 17.4,
+    "text": "UPS units are heavy, so they sit at the bottom of the racks. Look along each row for an amber light.",
+    "more": "There are two in rack A2 and one in each rack of row B."
+   },
+   {
+    "t": 26.2,
+    "text": "This one’s display says “Replace battery”. Its name is on the front.",
+    "more": "The unit below it says “Online”. They look the same, so read the display and the name."
+   },
+   {
+    "t": 34.2,
+    "text": "Put it on the workbench. The equipment keeps running on mains power."
+   },
+   {
+    "t": 39.7,
+    "text": "Take off the front bezel. The two battery cartridges are behind it."
+   },
+   {
+    "t": 45.2,
+    "text": "Tap the failed cartridge, on the left, to disconnect it and pull it out.",
+    "more": "Real cartridges weigh several kilos. Use two hands, and never put them in general waste."
+   },
+   {
+    "t": 51.4,
+    "text": "Tap it again to fit the new one. The UPS tests itself and passes.",
+    "more": "After a real change, the UPS runs a self-test. Check the display before you leave."
+   },
+   {
+    "t": 57.6,
+    "text": "Refit the bezel and return the UPS to its rack."
+   },
+   {
+    "t": 64.0,
+    "text": "The debrief gives your time, hints and mistakes, and what to remember.",
+    "more": "Add a nickname to go on the leaderboard, or choose “Try again” to do it with a different device."
+   }
+  ],
+  "seconds": 72.1
+ },
+ "patch": {
+  "title": "New network connection",
+  "level": "Beginner",
+  "equipment": "Network",
+  "about": "A new member of staff needs a network connection. The walkthrough joins the patch panel port for their desk to a switch port three racks away, checks the link light, and shows the route the lead takes through the racks.",
+  "remember": [
+   "Touch only the two ports on the ticket.",
+   "Odd ports are on the top row of a switch, even ports below.",
+   "Choose the lead length from the route, not the straight line."
+  ],
+  "steps": [
+   {
+    "t": 3.5,
+    "text": "Open Scenarios and start “New network connection”.",
+    "more": "Every run picks a different device, so the names and numbers in your run will not match the ones here."
+   },
+   {
+    "t": 9.6,
+    "text": "Read the ticket. A new desk needs a lead from a patch panel port to a switch port.",
+    "more": "The desk’s wall socket is already wired to the back of the patch panel. The lead you add joins it to the network."
+   },
+   {
+    "t": 17.4,
+    "text": "Find the patch panel in Devices.",
+    "more": "pp-a1-u39 means a patch panel in rack A1 at U39."
+   },
+   {
+    "t": 25.8,
+    "text": "Tap port 11. A lead is plugged in, and the other end is in your hand.",
+    "more": "Ports are numbered from left to right. Count twice: the port next to it belongs to somebody else."
+   },
+   {
+    "t": 32.7,
+    "text": "Find the switch. The lead comes with you.",
+    "more": "The bar at the bottom left shows what you’re holding and where it is plugged in."
+   },
+   {
+    "t": 41.5,
+    "text": "Point at port 37. On a switch, odd numbers are on the top row and even numbers below.",
+    "more": "Pointing at a free port shows the route the lead would take before you commit to it."
+   },
+   {
+    "t": 49.2,
+    "text": "Tap it to plug in. The light beside the port comes on: the link is up.",
+    "more": "No light would mean one of the ends is not pushed home."
+   },
+   {
+    "t": 53.9,
+    "text": "The debrief gives your time, hints and mistakes, and what to remember.",
+    "more": "Add a nickname to go on the leaderboard, or choose “Try again” to do it with a different device."
+   },
+   {
+    "t": 63.9,
+    "text": "Afterwards, “Whole route” shows where the lead runs, how long it is and which size to use.",
+    "more": "Leads go up the side of the rack and along the top, so they are much longer than the straight line between the two ports."
+   }
+  ],
+  "seconds": 72.4
+ },
+ "link": {
+  "title": "Server lost its network",
+  "level": "Intermediate",
+  "equipment": "Network",
+  "about": "A switch reports that one of its ports has gone down. Nothing is broken: a plug has worked loose. The walkthrough finds the port, spots the missing light and the plug that sticks out, and pushes it home.",
+  "remember": [
+   "No light with a lead plugged in usually means a loose plug.",
+   "Check the switch end before you blame the server.",
+   "Never unplug the neighbours while you look."
+  ],
+  "steps": [
+   {
+    "t": 3.5,
+    "text": "Open Scenarios and start “Server lost its network”.",
+    "more": "Every run picks a different device, so the names and numbers in your run will not match the ones here."
+   },
+   {
+    "t": 9.8,
+    "text": "Read the ticket. A switch port has gone down: port 20, the last number in the interface name.",
+    "more": "“GigabitEthernet1/0/20” is how a switch names port 20. Whatever is plugged in there has lost its connection."
+   },
+   {
+    "t": 17.6,
+    "text": "Find the switch in Devices."
+   },
+   {
+    "t": 25.8,
+    "text": "Look closely at port 20. There is a lead in it, but no light, and the plug sticks out.",
+    "more": "A port with a lead in it and no light nearly always has a plug that is not pushed home. Always check this before blaming the server."
+   },
+   {
+    "t": 33.8,
+    "text": "Tap it to push it home until it clicks. The light comes on.",
+    "more": "Don’t unplug it, and don’t touch the ports beside it: each one is somebody’s connection."
+   },
+   {
+    "t": 38.4,
+    "text": "The debrief gives your time, hints and mistakes, and what to remember.",
+    "more": "Add a nickname to go on the leaderboard, or choose “Try again” to do it with a different device."
+   },
+   {
+    "t": 48.4,
+    "text": "Trace the lead to see what was cut off, so you can tell the right people it is back.",
+    "more": "The moving dots run along the lead, and both ends are named."
+   }
+  ],
+  "seconds": 57.0
+ }
+}

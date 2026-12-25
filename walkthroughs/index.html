@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Walkthroughs — Server Rooms, ATU</title>
+<meta name="description" content="A video of every training scenario from start to finish, with written steps.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Walkthroughs — Server Rooms, ATU">
+<meta property="og:description" content="A video of every training scenario from start to finish, with written steps.">
+<link rel="icon" type="image/png" href="../logo.png">
+<!-- ==========================================================================
+     WALKTHROUGHS — one video per training scenario, with its steps written beside it.
+     Everything on the page comes from walkthroughs.json, which tools/walkthroughs/film.py
+     writes together with the videos: change the words in tools/walkthroughs/scripts.py.
+     ========================================================================== -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Inter:wght@400;450;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../games/games.css?v=fa6727219e">
+<style>
+  .toc{display:flex;flex-wrap:wrap;gap:8px 26px;margin:26px 0 0;padding:0;list-style:none;font-size:14.5px}
+  .toc a{color:var(--teal);text-decoration:underline;text-underline-offset:3px} .toc span{color:var(--slate);font-variant-numeric:tabular-nums;margin-left:7px;font-size:13px}
+  .wt{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:0 46px;align-items:start;padding:46px 0 50px;border-bottom:1px solid var(--hair);scroll-margin-top:0}
+  .wt header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:4px 24px;flex-wrap:wrap;margin-bottom:18px}
+  .wt h2{font-size:clamp(25px,3vw,34px);letter-spacing:-.02em;line-height:1.1;margin:0} .wt .who{margin:0;color:var(--slate);font-size:14.5px;font-variant-numeric:tabular-nums}
+  .wt-v{position:sticky;top:18px} .wt video{display:block;width:100%;aspect-ratio:16/9;background:#0C0E0F;border-radius:4px}
+  .wt .ab{margin:18px 0 0;font-size:16px;line-height:1.62;max-width:66ch}
+  .wt h3{font-size:17px;margin:0 0 8px}
+  .st{list-style:none;margin:0 -12px;padding:0}
+  .st button{appearance:none;font:inherit;text-align:left;color:var(--ink);background:none;border:0;border-radius:6px;width:100%;display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:0 12px;padding:9px 12px;cursor:pointer}
+  .st button:hover{background:var(--teal-tint)} .st button:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
+  .st i{font-style:normal;font-family:"Space Grotesk",sans-serif;font-size:15px;color:var(--slate);font-variant-numeric:tabular-nums} .st b{font-weight:500;font-size:15px;line-height:1.45} .st small{display:block;grid-column:2;font-size:13.5px;line-height:1.5;color:var(--slate);margin-top:3px} .st time{font-size:12.5px;color:var(--slate);font-variant-numeric:tabular-nums;padding-top:2px}
+  .st [aria-current]{background:var(--teal-tint)} .st [aria-current] i,.st [aria-current] time{color:var(--teal);font-weight:600}
+  .rem{margin-top:24px;padding-top:18px;border-top:1px solid var(--hair)} .rem ul{margin:0;padding-left:18px;font-size:15px;line-height:1.55} .rem li{margin-bottom:6px} .rem li::marker{color:var(--teal)}
+  @media (max-width:920px){
+    .wt{grid-template-columns:minmax(0,1fr);gap:0;padding:34px 0 38px} .wt-v{display:contents} .wt video{position:sticky;top:0;z-index:2;border-radius:0;width:calc(100% + 56px);margin:0 -28px;max-width:none} .wt-s{margin-top:26px}
+  }
+  @media (max-width:640px){ .wt video{width:calc(100% + 36px);margin:0 -18px} }
+</style>
+<!-- versions written by tools/stamp.py -->
+<script type="importmap">
+{"imports":{"../viewer/batch.js":"../viewer/batch.js?v=fa6727219e",
+ "../viewer/cables.js":"../viewer/cables.js?v=fa6727219e",
+ "../viewer/duo.js":"../viewer/duo.js?v=fa6727219e",
+ "../viewer/easter.js":"../viewer/easter.js?v=fa6727219e",
+ "../viewer/equipment.js":"../viewer/equipment.js?v=fa6727219e",
+ "../viewer/floor.js":"../viewer/floor.js?v=fa6727219e",
+ "../viewer/gameui.js":"../viewer/gameui.js?v=fa6727219e",
+ "../viewer/jobs.js":"../viewer/jobs.js?v=fa6727219e",
+ "../viewer/kinds.js":"../viewer/kinds.js?v=fa6727219e",
+ "../viewer/leaderboard.js":"../viewer/leaderboard.js?v=fa6727219e",
+ "../viewer/mischief.js":"../viewer/mischief.js?v=fa6727219e",
+ "../viewer/net.js":"../viewer/net.js?v=fa6727219e",
+ "../viewer/oncall.js":"../viewer/oncall.js?v=fa6727219e",
+ "../viewer/patching.js":"../viewer/patching.js?v=fa6727219e",
+ "../viewer/sabotage.js":"../viewer/sabotage.js?v=fa6727219e",
+ "../viewer/scenarios.js":"../viewer/scenarios.js?v=fa6727219e",
+ "../viewer/signs.js":"../viewer/signs.js?v=fa6727219e",
+ "../viewer/vr.js":"../viewer/vr.js?v=fa6727219e",
+ "../games/common.js":"../games/common.js?v=fa6727219e"}}
+</script>
+</head>
+<body>
+<div class="sheet wide">
+  <div class="strip">
+    <a class="logo" href="../index.html" aria-label="Server Rooms — home"><img id="logo-img" src="../logo.png" alt="ATU"></a>
+    <button class="theme" id="theme-btn" aria-label="Switch colour theme"></button>
+  </div>
+  <header class="titleblock">
+    <div>
+      <p class="institution"><a href="../index.html">← Server Rooms</a><br>Atlantic Technological University · Computing</p>
+      <h1 class="collection-name">Walkthroughs</h1>
+    </div>
+    <p class="index-meta" id="meta"></p>
+  </header>
+  <p class="intro">Each video plays one <a href="../scenarios/index.html" style="text-decoration:underline;text-underline-offset:3px">training scenario</a> from the ticket to the debrief. The steps are written beside it: choose one to go to that moment. The videos have captions and no sound.</p>
+  <ul class="toc" id="toc"></ul>
+  <main id="list"></main>
+  <footer><span>Walkthroughs · ATU Server Rooms</span><span><a href="../scenarios/index.html">Scenarios</a> &nbsp;·&nbsp; <a href="../games/index.html">Games</a> &nbsp;·&nbsp; <a href="../index.html">All campuses</a></span></footer>
+</div>
+<script type="module">
+import { $, el, theme, clock, plural, publicURL } from '../games/common.js';
+theme();
+const secs = (s) => clock(Math.round(s) * 1000);
+
+// Some small web servers send a video only as a whole, and the browser then can't jump about in it. Fetching the file first gets round that.
+async function whole(v) {
+  if (v.dataset.whole || (v.seekable.length && v.seekable.end(v.seekable.length - 1) > 1)) return;
+  v.dataset.whole = 1;
+  try { const b = await (await fetch(v.dataset.src)).blob(), t = v.currentTime, on = !v.paused; v.src = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); await new Promise(ok => v.addEventListener('loadedmetadata', ok, { once: true })); v.currentTime = Number(v.dataset.at || t); delete v.dataset.at; if (on) v.play().catch(() => {}); } catch (e) {}
+}
+
+function walkthrough([id, w]) {
+  const v = el('video', { controls: '', playsinline: '', muted: '', preload: 'none', poster: `${id}.jpg`, 'aria-label': `Video: ${w.title}, from the ticket to the debrief` }); v.src = v.dataset.src = `${id}.mp4`; v.muted = true;
+  const go = async (t) => { v.dataset.at = t; const set = () => { v.currentTime = t; if (Math.abs(v.currentTime - t) < 1) delete v.dataset.at; }; if (v.readyState >= 1) set(); else v.addEventListener('loadedmetadata', set, { once: true }); await v.play().catch(() => {}); };
+  const steps = w.steps.map((s, i) => el('button', { type: 'button', onclick: () => go(s.t + .05) }, el('i', { 'aria-hidden': 'true' }, String(i + 1)), el('b', {}, s.text), el('time', {}, secs(s.t)), s.more ? el('small', {}, s.more) : null));
+  v.addEventListener('loadedmetadata', () => whole(v)); v.addEventListener('play', () => document.querySelectorAll('video').forEach(o => { if (o !== v) o.pause(); }));
+  v.addEventListener('timeupdate', () => { let k = -1; w.steps.forEach((s, i) => { if (v.currentTime >= s.t) k = i; }); steps.forEach((b, i) => { if (i === k && !v.ended) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); });
+  const copy = el('button', { class: 'btn', type: 'button', async onclick() { const u = publicURL(`walkthroughs/index.html#${id}`); try { await navigator.clipboard.writeText(u); copy.textContent = 'Link copied'; } catch (e) { copy.replaceWith(el('input', { value: u, readonly: '', 'aria-label': 'Link to this walkthrough', style: 'flex:1;min-width:240px', onfocus() { this.select(); } })); } setTimeout(() => { copy.textContent = 'Copy link'; }, 2500); } }, 'Copy link');
+  return el('section', { class: 'wt', id }, el('header', {}, el('h2', {}, w.title), el('p', { class: 'who' }, [w.equipment, w.level, secs(w.seconds)].join(' · '))),
+    el('div', { class: 'wt-v' }, v, el('p', { class: 'ab' }, w.about), el('div', { class: 'acts' }, el('a', { class: 'btn main', href: `../scenarios/index.html#scenario/${id}` }, 'Try this scenario'), copy, el('a', { class: 'btn quiet', href: publicURL(`walkthroughs/${id}.mp4`), target: '_blank', rel: 'noopener' }, 'Open the video file'))),
+    el('div', { class: 'wt-s' }, el('h3', {}, 'Step by step'), el('ol', { class: 'st' }, ...steps.map(b => el('li', {}, b))), el('div', { class: 'rem' }, el('h3', {}, 'Remember'), el('ul', {}, ...w.remember.map(t => el('li', {}, t))))));
+}
+
+try {
+  const list = Object.entries(await (await fetch('walkthroughs.json', { cache: 'no-cache' })).json()), total = list.reduce((a, [, w]) => a + w.seconds, 0);
+  $('meta').append(plural(list.length, 'video'), el('br'), `${Math.round(total / 60)} minutes in all`);
+  $('toc').append(...list.map(([id, w]) => el('li', {}, el('a', { href: `#${id}` }, w.title), el('span', {}, secs(w.seconds)))));
+  $('list').append(...list.map(walkthrough));
+  const at = document.getElementById(location.hash.slice(1)); if (at) { await document.fonts.ready; at.scrollIntoView(); }
+} catch (e) { $('list').append(el('p', { class: 'intro' }, 'The list of videos could not be loaded. Reload the page to try again.')); console.error(e); }
+</script>
+</body>
+</html>

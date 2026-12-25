@@ -28,7 +28,7 @@ const CSS = `
 #scenModal ul{padding-left:20px;margin:6px 0} #scenModal li{margin:3px 0}
 #scenModal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
 #scenModal .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:10px 0}
-#scenModal .kv span:nth-child(odd){color:var(--mute)}
+#scenModal .kv span:nth-child(odd){color:var(--mute)} #scenModal a.wt{color:var(--teal,#66ABA4);text-underline-offset:3px}
 `;
 
 function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -281,7 +281,8 @@ export function initScenarios(ctx) {
       <div class="kv"><span>Device</span><span>${esc(t)}</span><span>Time</span><span>${fmt(run.tEnd - run.t0)}</span><span>Hints used</span><span>${run.hints} of ${run.hintText.length}</span><span>Mistakes</span><span>${run.mistakes.length}</span></div>
       ${run.mistakes.length ? `<b>Mistakes</b><ul>${run.mistakes.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
       ${pass ? lbBox(run) : ''}
-      <b>Learning points</b><ul>${run.debrief.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`,
+      <b>Learning points</b><ul>${run.debrief.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
+      ${pass && !run.mistakes.length ? '' : `<p><a class="wt" href="../walkthroughs/index.html#${esc(run.sc.id)}" target="_blank" rel="noopener">Watch how it’s done</a> (a video, opens in a new tab)</p>`}`,
       [{ label: 'Try again (new device)', fn: () => start(run.sc.id) }, { label: 'Close', primary: true }]);
     if (pass) wireLb(run);
   }

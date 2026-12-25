@@ -21,6 +21,7 @@
        ├── sligo/                (campus catalogue: index.html + projects.json)
        ├── letterkenny/  galway/
        ├── scenarios/            (the scenarios section)
+       ├── walkthroughs/         (a video of every scenario, with written steps)
        ├── games/                (the games section, and the laptop page for Control Room and Floor)
        ├── models/<campus>/<room>/   posters/  documents/
 
@@ -199,25 +200,25 @@
 </style>
 <!-- versions written by tools/stamp.py -->
 <script type="importmap">
-{"imports":{"./viewer/batch.js":"./viewer/batch.js?v=4828d4611b",
- "./viewer/cables.js":"./viewer/cables.js?v=4828d4611b",
- "./viewer/duo.js":"./viewer/duo.js?v=4828d4611b",
- "./viewer/easter.js":"./viewer/easter.js?v=4828d4611b",
- "./viewer/equipment.js":"./viewer/equipment.js?v=4828d4611b",
- "./viewer/floor.js":"./viewer/floor.js?v=4828d4611b",
- "./viewer/gameui.js":"./viewer/gameui.js?v=4828d4611b",
- "./viewer/jobs.js":"./viewer/jobs.js?v=4828d4611b",
- "./viewer/kinds.js":"./viewer/kinds.js?v=4828d4611b",
- "./viewer/leaderboard.js":"./viewer/leaderboard.js?v=4828d4611b",
- "./viewer/mischief.js":"./viewer/mischief.js?v=4828d4611b",
- "./viewer/net.js":"./viewer/net.js?v=4828d4611b",
- "./viewer/oncall.js":"./viewer/oncall.js?v=4828d4611b",
- "./viewer/patching.js":"./viewer/patching.js?v=4828d4611b",
- "./viewer/sabotage.js":"./viewer/sabotage.js?v=4828d4611b",
- "./viewer/scenarios.js":"./viewer/scenarios.js?v=4828d4611b",
- "./viewer/signs.js":"./viewer/signs.js?v=4828d4611b",
- "./viewer/vr.js":"./viewer/vr.js?v=4828d4611b",
- "./games/common.js":"./games/common.js?v=4828d4611b"}}
+{"imports":{"./viewer/batch.js":"./viewer/batch.js?v=fa6727219e",
+ "./viewer/cables.js":"./viewer/cables.js?v=fa6727219e",
+ "./viewer/duo.js":"./viewer/duo.js?v=fa6727219e",
+ "./viewer/easter.js":"./viewer/easter.js?v=fa6727219e",
+ "./viewer/equipment.js":"./viewer/equipment.js?v=fa6727219e",
+ "./viewer/floor.js":"./viewer/floor.js?v=fa6727219e",
+ "./viewer/gameui.js":"./viewer/gameui.js?v=fa6727219e",
+ "./viewer/jobs.js":"./viewer/jobs.js?v=fa6727219e",
+ "./viewer/kinds.js":"./viewer/kinds.js?v=fa6727219e",
+ "./viewer/leaderboard.js":"./viewer/leaderboard.js?v=fa6727219e",
+ "./viewer/mischief.js":"./viewer/mischief.js?v=fa6727219e",
+ "./viewer/net.js":"./viewer/net.js?v=fa6727219e",
+ "./viewer/oncall.js":"./viewer/oncall.js?v=fa6727219e",
+ "./viewer/patching.js":"./viewer/patching.js?v=fa6727219e",
+ "./viewer/sabotage.js":"./viewer/sabotage.js?v=fa6727219e",
+ "./viewer/scenarios.js":"./viewer/scenarios.js?v=fa6727219e",
+ "./viewer/signs.js":"./viewer/signs.js?v=fa6727219e",
+ "./viewer/vr.js":"./viewer/vr.js?v=fa6727219e",
+ "./games/common.js":"./games/common.js?v=fa6727219e"}}
 </script>
 </head>
 <body>
@@ -290,6 +291,17 @@
     <p>Fault-finding exercises that run in any room: a ticket names a host or a symptom, and students find the equipment from its labels and fault lights, then carry out the fix in the right order. Every run picks a different device.</p>
     <ol class="sc-list" id="sc-list"></ol>
   </section>
+  <!-- WALKTHROUGHS — a video of every scenario, with its steps written beside it (list: walkthroughs/walkthroughs.json) -->
+  <style>
+    .wk{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:26px 22px}
+    .wk a{display:block;text-decoration:none} .wk img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border:1px solid var(--hair);border-radius:3px;background:#0E1112}
+    .wk b{display:block;font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:17px;letter-spacing:-.01em;margin-top:10px} .wk span{font-size:13px;color:var(--slate);font-variant-numeric:tabular-nums} .wk a:hover b{color:var(--teal)}
+  </style>
+  <section class="sc-sec" id="wk-sec" aria-labelledby="wk-title">
+    <div class="sc-top"><h3 id="wk-title">Walkthroughs</h3><span><a href="walkthroughs/index.html">All walkthroughs &rarr;</a></span></div>
+    <p>A video of every scenario from the ticket to the debrief, with the steps written beside it.</p>
+    <ul class="wk" id="wk"></ul>
+  </section>
   <!-- GAMES — the same rooms and faults, played solo, in pairs or as a class -->
   <section class="sc-sec" aria-labelledby="gm-title">
     <div class="sc-top"><h3 id="gm-title">Games</h3><span><a href="games/index.html#board">Leaderboard</a> &nbsp;·&nbsp; <a href="games/index.html">All games &rarr;</a></span></div>
@@ -307,6 +319,13 @@
       document.getElementById('sc-list').innerHTML = SCENARIO_INFO.map((s, i) =>
         `<li><a href="scenarios/index.html#scenario/${esc(s.id)}"><span class="n">${String(i + 1).padStart(2, '0')}</span><span><b>${esc(s.title)}</b><span class="d">${esc(s.blurb)}</span></span><span class="m">${esc(s.level)} · ${esc(s.mins)} min</span></a></li>`).join('');
     } catch(e){ document.querySelector('.sc-sec').hidden = true; }
+    try {
+      const list = Object.entries(await (await fetch('walkthroughs/walkthroughs.json', { cache:'no-cache' })).json());
+      document.getElementById('wk').replaceChildren(...list.map(([id, w]) => {
+        const li = document.createElement('li'), a = document.createElement('a'), img = document.createElement('img'), b = document.createElement('b'), s = document.createElement('span'), t = Math.round(w.seconds);
+        a.href = `walkthroughs/index.html#${id}`; img.src = `walkthroughs/${id}.jpg`; img.alt = ''; img.loading = 'lazy'; b.textContent = w.title; s.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · ${w.level}`; a.append(img, b, s); li.append(a); return li;
+      }));
+    } catch(e){ document.getElementById('wk-sec').hidden = true; }
   </script>
 <!-- ==========================================================================
      WHAT IS A GAUSSIAN SPLAT — text plus a live explainer that starts on one
