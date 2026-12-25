@@ -9,9 +9,11 @@
 - Combined view: scanned room with the interactive models in its racks
 - Scenario leaderboard (per browser, or shared via tools/leaderboard_server.py)
 - AR (passthrough): tabletop, full size, aligned to the real racks
+- Modelled Dell 2U server (Blender), full version for browsers and a light one for headsets
 - VR stage 1 (WebXR): room-scale, teleport, snap turn, controller and hand-pinch rays, wrist panel
 
 ## Next
+- [ ] Model the other server types (1U, HPE-style) the same way if the 2U works well in class
 - [ ] Test VR and AR on Quest 3 in the XR room; tune panel position, ray length, text size
 - [ ] Try AR alignment in the real server room; add QR-code alignment if the two-point method drifts
 - [ ] Merge static rack geometry to raise VR frame rate

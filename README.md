@@ -93,6 +93,12 @@ room setup (Space Setup); without it, points land on the floor.
 - Every identified device is an interactive 3D model (`viewer/equipment.js`): Dell-style, HPE-style and
   generic 1U/2U servers, 24/48-port switches, patch panels, UPS units and battery pack, the 10U blade
   enclosure, lab trainers, the 5U chassis, the network shelf and generic appliances.
+- The Dell 2U servers use a **modelled server** built in Blender (`models/assets/server2u_full.glb` and
+  `server2u_light.glb`, made by `tools/blender/build_server2u.py`): hex-grille bezel, drive carriers with handles,
+  finned heatsinks with heat pipes, memory modules with chips, fans with guards and blades, risers with cards,
+  power supplies with handles and inlets, rear ports. Computers load the full version (about 45k triangles on the
+  bench, 4.5k per server in the racks); headsets and phones load the light one (12k / 1.2k). The **Servers** button
+  switches between them; `?detail=full|light` forces one. Not a copy of any real product: no logos.
 - Put any device **on the bench** (it slides out and lifts onto a workbench) to work on it. Removed parts
   (bezel, top cover, air shroud, heatsinks) are set down on the bench and refitted by tapping them;
   **Turn around** shows the rear. Servers follow the real order: cover → air shroud → heatsinks/memory.

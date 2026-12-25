@@ -67,6 +67,7 @@
   <div><h1><a href="../index.html" target="_top" id="homeLink" style="color:var(--mute);text-decoration:none;font-weight:500">ATU Server Rooms</a> · <span id="roomName">Rack Model</span></h1><div class="sub">Built from a PortalCam 3D scan · switch between the training model and the scan; tap any device to inspect it</div></div>
   <div class="grow"></div>
   <button id="bModel" class="on" title="Switch between 3D equipment models and the original scan">3D models</button>
+  <button id="bDet" title="Switch the server models between full detail (computers) and a lighter version (headsets and phones)">Servers: Full detail</button>
   <button id="bQ" title="Switch between the full-detail scan and a lighter copy for phones and headsets">Scan: Full detail</button>
   <button id="bCab" title="Show the scanned rear cabling (hides the backs of the modelled equipment)">Cabling</button>
   <button id="bVR" style="display:none" class="on" title="Enter VR (Quest browser or other WebXR headset)">Enter VR</button>
@@ -117,7 +118,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
 import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {build,partOf} from './equipment.js';
+import {build,partOf,loadServerAsset,serverAssetLevel} from './equipment.js';
 import {initScenarios} from './scenarios.js';
 import {initVR} from './vr.js';
 import {initEaster} from './easter.js';
@@ -192,6 +193,13 @@ root.traverse(o=>{
 const HINTS={server:'Tap parts: bezel, information tag, drives, top cover, then air shroud, fans, risers, heatsinks and memory; power supplies at the rear. Removed parts sit on the bench – tap them to refit.',switch:'Tap a port to patch or unpatch it; the power supply pulls out at the rear.',
  patch:'Tap a port to patch or unpatch it.',ups:'Tap the front bezel, then the battery cartridges.',battery:'Tap the front bezel, then the battery cartridges.',
  enclosure:'Tap a blade to pull it out; power supplies pull out at the rear.',appliance:'Tap the top cover, then the module inside.',shelf:'Tap a device to lift it off the shelf.'};
+// modelled 2U servers: full detail on computers, the light version on headsets and phones (?detail=full|light overrides)
+const DETAIL_LABEL={full:'Full detail',light:'Light'};
+let detailQ=/Quest|OculusBrowser|Android|iPhone|iPad/i.test(navigator.userAgent)||(navigator.deviceMemory&&navigator.deviceMemory<=4)?'light':'full';
+try{ const s=localStorage.getItem('serverDetail'); if(DETAIL_LABEL[s]) detailQ=s; }catch(e){}
+if(DETAIL_LABEL[QS.get('detail')]) detailQ=QS.get('detail');
+await loadServerAsset(detailQ).catch(e=>console.warn('server model not loaded, using the simple one',e));
+document.getElementById('bDet').textContent='Servers: '+(DETAIL_LABEL[serverAssetLevel()]||'Simple');
 const modelled=[]; let modelsOn=true, bench=null, outline=null;
 const bModel=document.getElementById('bModel');
 for(const o of devices){
@@ -212,6 +220,12 @@ function rebuild(o){
   M.holder.remove(M.model.group); if(M.detail){ M.holder.remove(M.detail.group); M.detail=null; }
   M.model=build(o.userData.info,{emit:M.emit}); M.holder.add(M.model.group);
 }
+document.getElementById('bDet').onclick=async()=>{
+  const want=serverAssetLevel()==='full'?'light':'full', btn=document.getElementById('bDet');
+  btn.textContent='Servers: loading…';
+  try{ await loadServerAsset(want); try{ localStorage.setItem('serverDetail',want); }catch(e){} for(const o of modelled) rebuild(o); }catch(e){ toast('Could not load the '+want+' server model'); }
+  btn.textContent='Servers: '+(DETAIL_LABEL[serverAssetLevel()]||'Simple'); updHands();
+};
 const active=o=>{const M=o?.userData.model; return M?(M.detail&&bench===o?M.detail:M.model):null;};
 function applyModels(){ for(const o of modelled){ o.material.forEach(m=>m.visible=!modelsOn); o.userData.model.holder.visible=modelsOn; } }
 applyModels();

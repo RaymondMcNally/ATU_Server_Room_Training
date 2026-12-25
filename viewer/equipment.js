@@ -118,7 +118,7 @@ function stickerMat(text, vertical = false) {
   g.fillStyle = '#111'; g.font = '700 38px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
   if (vertical) { g.translate(32, 160); g.rotate(-Math.PI / 2); g.fillText(text, 0, 2); } else g.fillText(text, 160, 34);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return (stickerCache[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }));
+  return (stickerCache[k] = Object.assign(new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }), { userData: { keep: true } }));
 }
 function earSticker(group, info, H) {
   if (!info.hostname) return;
@@ -177,7 +177,7 @@ function mats() {
   return MAT;
 }
 const ledCache = {};
-const ledMat = (hex) => ledCache[hex] ??= new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 2.2, roughness: 0.3 });
+const ledMat = (hex) => ledCache[hex] ??= Object.assign(new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 2.2, roughness: 0.3 }), { userData: { keep: true } });
 const G = {};
 const geo = (w, h, d) => G[`${w},${h},${d}`] ??= new THREE.BoxGeometry(w, h, d);
 function box(w, h, d, mat, x, y, z) { const m = new THREE.Mesh(geo(w, h, d), mat); m.position.set(x, y, z); return m; }
@@ -336,6 +336,7 @@ function serverLight(info, style, emit) {
     }
     return null;
   }
+  if (useAsset(info, style)) assetRack(b, info);
   return { ...b, click, tick: bl.tick, benchDetail: true };
 }
 // ---------- detail textures & materials for the bench server ----------
@@ -390,7 +391,7 @@ function xmats() {
   if (XM) return XM;
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const M = mats();
-  M.service = std({ map: serviceTex(), roughness: 0.8 });
+  M.service = std({ map: serviceTex(), roughness: 0.8 }); M.service.userData.keep = true;
   XM = {
     carrier: std({ map: carrierTex(), metalness: 0.4, roughness: 0.55 }),
     hddTop: std({ map: hddTex(), metalness: 0.6, roughness: 0.4 }),
@@ -475,7 +476,7 @@ function serverDetailed(info, style, emit) {
   const tag = part('Information tag', [0, 0, 0.075], { kind: 'infotag' });
   tag.position.set(-0.2062 + 0.012, 0.0022, -0.04);
   tag.add(box(0.024, 0.0012, 0.08, X.clip, 0, 0, 0));
-  tag.add(box(0.024, 0.0004, 0.06, new THREE.MeshStandardMaterial({ map: tagTex(info), roughness: 0.8 }), 0, 0.0009, -0.005));
+  tag.add(box(0.024, 0.0004, 0.06, Object.assign(new THREE.MeshStandardMaterial({ map: tagTex(info), roughness: 0.8 }), { userData: { keep: true } }), 0, 0.0009, -0.005));
   tag.add(box(0.024, 0.004, 0.002, X.blueT, 0, 0.0015, 0.04));
   add(tag);
 
@@ -738,7 +739,83 @@ function serverDetailed(info, style, emit) {
     if (P.kind === 'infotag' && st.bezel) return 'Remove the bezel first';
     return commonClick(P, st, emit);
   }
+  if (useAsset(info, style)) assetBench(b, F);
   return { ...b, click, tick: bl.tick, benchDetail: false };
+}
+
+// ---------- modelled 2U server (Blender, tools/blender/build_server2u.py) ----------
+// The procedural builders above still make every part, with its behaviour, LEDs and labels; when the
+// asset is loaded, each part's plain boxes are swapped for the matching node of the model (same name,
+// same pivot), and the chassis for the model's static and exterior meshes. Dell-style 2U servers only.
+let ASSET = null;
+export const serverAssetLevel = () => ASSET?.level || null;
+export async function loadServerAsset(level, base = '../models/assets/') {
+  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
+  await MeshoptDecoder.ready;
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${base}server2u_${level}.glb`);
+  const A = { level, part: {}, sub: {}, clip: {}, static: null, exterior: null };
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse(o => {
+    const x = o.userData || {};
+    if (o.isMesh) {
+      o.castShadow = o.receiveShadow = false;
+      for (const m of [o.material].flat()) {
+        if (/^(hex|perf)_/.test(m.name)) { m.transparent = false; m.alphaTest = 0.5; m.side = THREE.DoubleSide; }
+        if (m.map) m.map.anisotropy = 8;
+      }
+    }
+    if (x.role === 'part') A.part[x.part] = o;
+    else if (x.role === 'sub') A.sub[x.part + '|' + x.key] = o;
+    else if (x.role === 'clip') A.clip[x.part + '|' + x.idx] = o;
+    else if (x.role === 'static') A.static = o;
+    else if (x.role === 'exterior') A.exterior = o;
+  });
+  ASSET = A; return level;
+}
+const useAsset = (info, style) => !!ASSET && style === 'dell' && info.height_u === 2;
+const kept = (o) => [o.material].flat().some(m => m?.userData?.keep);
+// a copy of a model node, placed in its parent's frame (local=true) or in device coordinates
+function nodeCopy(n, local) {
+  const c = n.clone(true);
+  if (local) { c.position.set(0, 0, 0); c.quaternion.identity(); }
+  return c;
+}
+const bow = (x) => ASSET.level === 'full' ? 0.004 * Math.sin(Math.PI * Math.min(1, Math.max(0, (x + 0.17) / 0.34))) : 0;
+function assetBench(b, F) {
+  const { group, parts } = b;
+  // chassis, board and fixed components: keep only lights and labels
+  const clips = new Set(parts.flatMap(p => (p.userData.part.subs || []).filter(s => s.obj.parent === group).map(s => s.obj)));
+  for (const o of [...group.children]) {
+    if (o.userData.part || kept(o)) continue;
+    if (!o.isMesh && !clips.has(o)) { o.children.filter(c => !kept(c)).forEach(c => o.remove(c)); if (o.children.length) continue; }
+    group.remove(o);
+  }
+  group.add(nodeCopy(ASSET.static, false));
+  for (const p of parts) {
+    const P = p.userData.part, n = ASSET.part[P.name];
+    if (!n) continue;
+    const subs = P.subs || [];
+    for (const c of [...p.children]) if (!kept(c)) p.remove(c);
+    const copy = nodeCopy(n, true); p.add(copy);
+    if (P.kind === 'bezel') for (const c of p.children) if (c !== copy) c.position.z = 0.0066 + bow(c.position.x) + 0.0004;
+    if (P.kind === 'dimm') subs.forEach((sb, i) => { const cn = ASSET.clip[P.name + '|' + i]; if (cn) { const cc = nodeCopy(cn, false); group.add(cc); sb.obj = cc; } });
+    else for (const sb of subs) {
+      const key = P.kind === 'drive' ? 'handle' : P.kind === 'lid' ? 'latch' : null, sn = key && ASSET.sub[P.name + '|' + key];
+      const so = sn && findCopy(copy, sn.name); if (so) sb.obj = so;
+    }
+    if (P.rotor) { const r = findCopy(copy, P.name + ' rotor'); if (r) { P.rotor = r; if (P.stopped) r.rotation.z = 0.3; } }
+  }
+}
+function findCopy(root, name) { let f = null; root.traverse(o => { if (!f && o.userData?.key && o.name === name.replace(/ /g, '_')) f = o; }); return f; }
+function assetRack(b, info) {
+  const { group } = b;
+  for (const o of [...group.children]) if (!o.userData.part && !kept(o)) group.remove(o);
+  for (const o of group.children) if (!o.userData.part && o.position.z > 0.015) o.position.z = 0.0205 + bow(o.position.x) + 0.0004;
+  for (const o of group.children) if (!o.userData.part && o.position.z < -b.D) o.position.z = -b.D - 0.0075;   // rear PSU lights, in front of the supplies
+  group.add(nodeCopy(ASSET.exterior, false));
+  group.add(nodeCopy(ASSET.part['Front bezel'], false));
+  const pw = b.parts.find(p => p.userData.part.kind === 'power');
+  if (pw) { for (const c of [...pw.children]) if (!kept(c)) pw.remove(c); pw.add(nodeCopy(ASSET.part['Power button'], true)); }
 }
 
 // ---------------------------------------------------------------- port panels (switches, patch panels)
