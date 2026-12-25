@@ -2,7 +2,7 @@
 //   tap a free port        a lead is plugged in and its other end is in your hand; tap the other port to finish
 //   tap a port in use      the whole route lights up, with both ends labelled, even behind the racks
 //   tap that port again    unplugs it, and the end is in your hand
-// The state lives in patching.js. All leads that are showing share one mesh, so the whole room is a single draw call.
+// The state lives in net.js, the paths in patching.js. All leads that are showing share one mesh, so the whole room is a single draw call.
 import * as THREE from 'three';
 import { route, rounded, lengthOf, leadSize, linkKey, portName } from './patching.js';
 
@@ -137,7 +137,7 @@ export function initCables(ctx) {
     }
   }
   function drawPorts() {
-    const el = ctx.portsEl(), o = ctx.getSel(); if (!el) return; const pp = o?.userData.model?.model.ports; el.style.display = pp ? 'block' : 'none'; if (!pp) return;
+    const el = ctx.portsEl(), o = ctx.getSel(); if (!el) return; const pp = o?.userData.model?.model.ports; const show = pp && !ctx.secret?.(); el.style.display = show ? 'block' : 'none'; if (!show) return;
     const rows = net.ofDevice(o.name).flatMap(l => l.ends.map((e, i) => e?.id === o.name ? { p: e.port, l, to: l.ends[1 - i], loose: e.loose } : null).filter(Boolean)).sort((a, b) => a.p - b.p);
     const open = el.querySelector('details')?.open ?? false; el.replaceChildren(); const det = document.createElement('details'); det.open = open; const sum = document.createElement('summary'); sum.textContent = `${rows.length} of ${pp.n} ports in use: show connections`;
     const pl = document.createElement('div'); pl.className = 'pl';
@@ -165,13 +165,19 @@ export function initCables(ctx) {
   // ---- actions
   function trace(l, atKey) { traced = l; tracedAt = atKey || null; rebuild(); }
   function untrace() { traced = null; tracedAt = null; rebuild(); }
-  function drop() { const h = net.held(); if (h) { net.remove(h); toast('Lead put away'); } preview = null; rebuild(); }
+  function drop() {
+    const h = net.held(); preview = null; if (!h) { rebuild(); return; }
+    // in a game, somebody else's lead goes back where it came from
+    if (h.was && ctx.putBack?.(h) && !net.at(h.was.id, h.was.port)) { net.plug(h, h.was.id, h.was.port); toast(`That lead was in use, so it has gone back into port ${h.was.port}`); }
+    else { net.remove(h); toast('Lead put away'); }
+    rebuild(); ctx.emit(null, 'away', h.tag);
+  }
   function tap(id, port, emit) {
     const q = net.at(id, port), held = net.held(), d = net.byId.get(id), nm = (p) => portName(d, p);
     if (q && q.lead.ends[q.i].loose) { net.reseat(id, port); emit('reseat', port); trace(q.lead, `${id}:${port}`); return `Port ${port}: loose plug pushed home until it clicked – link up`; }
     if (held) {
-      if (q && q.lead === held) { drop(); return 'Lead unplugged and put away'; }
-      if (q) return `Port ${port} is in use (it goes to ${net.label(other(q.lead, id, port))}). Pick a free port`;
+      if (q && q.lead === held) { const back = held.was && ctx.putBack?.(held); drop(); return back ? null : 'Lead unplugged and put away'; }
+      if (q) return ctx.secret?.() ? `Port ${port} is in use. Pick a free port` : `Port ${port} is in use (it goes to ${net.label(other(q.lead, id, port))}). Pick a free port`;
       net.plug(held, id, port); preview = null; trace(held, null);
       const info = about(held); emit(held.own ? 'plug' : 'replug', port);
       const key = linkKey(held); for (const e of held.ends) ctx.emit(e.id, 'link', key);
@@ -237,7 +243,7 @@ export function initCables(ctx) {
     update, touch, aim, tap, trace, untrace, drop, setMode, mode: () => mode, held: () => net.held(), traced: () => traced, goEnd, whole,
     // scenarios: back to the starting leads, then free or loosen the ports the task needs
     prepare(list) { traced = null; tracedAt = null; preview = null; net.reset(); for (const [o, f] of list) { if (f.free) net.free(o.name, f.free); if (f.loose) for (const p of f.loose) net.loosen(o.name, p); } touch(); },
-    portTip(id, port) { const q = net.at(id, port); if (!q) return net.held() ? `Port ${port}: free, tap to connect` : `Port ${port}: free`; const t = other(q.lead, id, port); return `Port ${port} → ${t ? net.label(t) : 'lead in your hand'}`; },
+    portTip(id, port) { const q = net.at(id, port); if (!q) return net.held() ? `Port ${port}: free, tap to connect` : `Port ${port}: free`; const t = other(q.lead, id, port); if (t && ctx.secret?.()) return `Port ${port}: in use`; return `Port ${port} → ${t ? net.label(t) : 'lead in your hand'}`; },
     vrInfo() {
       const h = net.held(); if (h) return { held: true, title: 'Lead in hand', text: `Plugged into ${net.label(h.ends.find(Boolean))}. Point at the port for the other end and pull the trigger.` };
       if (!traced) return null; const q = about(traced); return { held: false, title: 'Patch lead', text: `${net.label(traced.ends[0])} to ${net.label(traced.ends[1])}. Route: ${q.via}. About ${metres(q.len)}: use a ${q.buy} m lead.` };

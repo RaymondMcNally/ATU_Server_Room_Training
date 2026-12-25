@@ -138,6 +138,27 @@ export function initVR(ctx) {
     buttons.push({ x, y, w, h, fn, label });
   };
   const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  // ---- games: the same card and status bar as on the page (gameui.js), drawn on the panel
+  const TONE = { bad: '#ff8a7c', good: '#6fdc9a' };
+  function row(list, y, h = 60) { const w = (PW - 48 - 12 * (list.length - 1)) / list.length; list.forEach((q, i) => button(q.label, 24 + i * (w + 12), y, w, h, q.fn, q.primary || q.on)); }
+  function drawCard(ui, V) {
+    const K = V.card; let y = 118; const foot = K.buttons?.length ? PH - 90 : PH - 20, act = (q) => () => ui.press(q);
+    g.fillStyle = TONE[K.tone] || '#ffb020'; g.font = '600 32px system-ui,sans-serif'; y = wrap(K.title, 24, y + 10, PW - 48, 36, 2) + 4;
+    g.fillStyle = '#d7dde4'; const need = (K.keypad ? 420 : 0) + (K.big ? 140 : 0) + (K.choices ? K.choices.length * 70 : 0) + (K.list ? K.list.length * 66 : 0);
+    const small = (K.text || []).join(' ').length > 330 || need > 480; g.font = `${small ? 21 : 24}px system-ui,sans-serif`;
+    for (const t of K.text || []) y = wrap(t, 24, y + 6, PW - 48, small ? 26 : 30, 12) + 6;
+    if (K.field?.value) { g.fillStyle = '#ffffff'; g.font = 'italic 22px system-ui,sans-serif'; y = wrap(`“${K.field.value}”`, 24, y + 8, PW - 48, 28, 7) + 8; }
+    if (K.big) { g.fillStyle = '#0c1117'; g.beginPath(); g.roundRect(24, y, PW - 48, 124, 16); g.fill(); g.fillStyle = '#ffffff'; g.font = '700 84px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText(K.big.split('').join(' '), PW / 2, y + 92); g.textAlign = 'left'; y += 140; }
+    if (K.keypad) {
+      const n = K.keypad.len, kh = 62, top = foot - 4 * (kh + 9), bx = (PW - n * 74 + 12) / 2; let ky = Math.min(top - 78, Math.max(y + 18, top - 130));
+      g.fillStyle = V.err ? '#ffb4a8' : '#8b96a5'; g.font = '21px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(V.err || K.keypad.label, PW / 2, ky); g.textAlign = 'left'; ky += 12;
+      for (let i = 0; i < n; i++) { g.fillStyle = '#0c1117'; g.strokeStyle = i === V.typed.length ? '#66ABA4' : '#3a4552'; g.lineWidth = 3; g.beginPath(); g.roundRect(bx + i * 74, ky, 62, 58, 10); g.fill(); g.stroke(); if (V.typed[i]) { g.fillStyle = '#fff'; g.font = '700 38px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText(V.typed[i], bx + i * 74 + 31, ky + 43); g.textAlign = 'left'; } }
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0'].forEach((ch, i) => button(ch, 92 + (i % 3) * 156, top + Math.floor(i / 3) * (kh + 9), 144, kh, () => ui.key(ch === '⌫' ? 'back' : ch)));
+    }
+    if (K.choices) { const h = Math.min(66, Math.max(44, (foot - y - 14) / K.choices.length - 8)); for (const q of K.choices) { button(q.label, 24, y, PW - 48, h, q.off ? () => {} : act(q), q.on); if (q.off) { g.fillStyle = '#121820b0'; g.fillRect(22, y - 2, PW - 44, h + 4); } y += h + 8; } }
+    if (K.list) for (const q of K.list) { if (y > foot - 40) break; g.fillStyle = q.tone === 'no' ? '#ff8a7c' : q.tone === 'ok' ? '#6fdc9a' : '#ffb020'; g.font = '600 24px system-ui,sans-serif'; g.fillText(q.mark, 28, y + 22); g.fillStyle = '#e8ecf1'; g.font = '600 21px system-ui,sans-serif'; g.fillText(q.head, 78, y + 20, PW - 104); g.fillStyle = '#9aa4b0'; g.font = '18px system-ui,sans-serif'; y = wrap(q.sub || '', 78, y + 42, PW - 104, 21, 2) + 12; }
+    if (K.buttons?.length) row(K.buttons.map(q => ({ ...q, fn: act(q) })), PH - 78);
+  }
   function draw() {
     buttons = [];
     g.clearRect(0, 0, PW, PH);
@@ -145,8 +166,10 @@ export function initVR(ctx) {
     g.fillStyle = '#8b96a5'; g.font = '22px system-ui,sans-serif'; g.fillText(`ATU Server Rooms · ${isAR ? 'AR' : 'VR'}`, 24, 40);
     g.fillStyle = '#e8ecf1'; g.font = '600 26px system-ui,sans-serif'; wrap(room.name, 24, 74, PW - 48, 30, 1);
     let y = 112;
-    const si = ctx.scen?.vrInfo?.(), run = si?.run;
-    if (page === 'list') {
+    const si = ctx.scen?.vrInfo?.(), run = si?.run, game = ctx.game?.(), GV = game?.ui.view();
+    if (GV?.card) {
+      drawCard(game.ui, GV);
+    } else if (page === 'list') {
       g.fillStyle = '#ffb020'; g.font = '600 26px system-ui,sans-serif'; g.fillText('Start a scenario', 24, y + 10); y += 30;
       for (const s of si.list) { button(`${s.title}`, 24, y, PW - 48, 64, () => { ctx.scen.start(s.id); page = 'scenario'; showHint = false; }); y += 74; }
       button('Back', 24, PH - 84, 180, 60, () => { page = 'main'; });
@@ -173,10 +196,15 @@ export function initVR(ctx) {
     } else {
       page = 'main';
       const o = ctx.getSel(), d = o?.userData.info;
+      if (GV?.bar) {
+        g.fillStyle = '#0c1117'; g.beginPath(); g.roundRect(20, y - 14, PW - 40, 78, 14); g.fill(); g.strokeStyle = GV.bar.tone === 'warn' ? '#ff7a6b' : '#2E5E5B'; g.lineWidth = 2; g.stroke();
+        g.fillStyle = '#ffb020'; g.font = '600 22px system-ui,sans-serif'; g.fillText(GV.bar.title, 34, y + 14); g.fillStyle = '#d7dde4'; g.font = '20px system-ui,sans-serif'; g.fillText(GV.bar.parts.filter(Boolean).join('  ·  '), 34, y + 46, PW - 68); y += 78;
+        if (GV.bar.buttons?.length) { row(GV.bar.buttons, y, 56); y += 80; }
+      }
       if (d) {
         g.fillStyle = '#8b96a5'; g.font = '22px system-ui,sans-serif'; g.fillText(`Rack ${d.rack} · U${d.u_bottom ?? '–'}${d.height_u > 1 ? '–' + d.u_top : ''}`, 24, y + 8);
-        g.fillStyle = '#e8ecf1'; g.font = '600 30px system-ui,sans-serif'; y = wrap(d.hostname || d.type, 24, y + 46, PW - 48, 34, 1);
-        g.fillStyle = '#b8c2cf'; g.font = '24px system-ui,sans-serif'; y = wrap(d.type, 24, y + 2, PW - 48, 28, 2);
+        g.fillStyle = '#e8ecf1'; g.font = '600 30px system-ui,sans-serif'; const q = game?.secret ? game.describe(o) : null; y = wrap(q ? q.title : d.hostname || d.type, 24, y + 46, PW - 48, 34, 1);
+        g.fillStyle = '#b8c2cf'; g.font = '24px system-ui,sans-serif'; y = wrap(q ? q.name : d.type, 24, y + 2, PW - 48, 28, 2);
         y += 10;
         if (o.userData.model) {
           const onBench = ctx.getBench() === o;
@@ -197,9 +225,11 @@ export function initVR(ctx) {
         g.fillStyle = '#d7dde4'; g.font = '19px system-ui,sans-serif'; wrap(li.text, 34, y + 58, PW - 70, 23, 4); y += 160;
       }
       if (li) { button(li.held ? 'Put lead away' : 'Clear trace', 24, y, 290, 56, () => { if (li.held) ctx.leads.drop(); else ctx.leads.untrace(); }); if (!li.held) button(`Leads: ${ctx.leads.mode()}`, 326, y, 290, 56, () => ctx.click('bLeads')); y += 68; }
-      if (run) button(`Scenario: ${run.title}`, 24, y, PW - 48, 64, () => { page = 'scenario'; }, run.status === 'active');
-      else button('Scenarios', 24, y, PW - 48, 64, () => { page = 'list'; });
-      y += 78;
+      if (!game) {
+        if (run) button(`Scenario: ${run.title}`, 24, y, PW - 48, 64, () => { page = 'scenario'; }, run.status === 'active');
+        else button('Scenarios', 24, y, PW - 48, 64, () => { page = 'list'; });
+        y += 78;
+      }
       if (isAR) {
         g.fillStyle = '#8b96a5'; g.font = '20px system-ui,sans-serif';
         g.fillText(placing ? 'Placing: point and pull the trigger' : `Room: ${({ floor: 'full size', table: 'tabletop 1:' + TABLE_SCALE, aligned: 'lined up with the real racks' })[placedAs] || ''}`, 24, y + 4); y += 16;
@@ -213,9 +243,10 @@ export function initVR(ctx) {
       y += 70;
       button(isAR ? 'Exit AR' : 'Exit VR', 24, PH - 84, 180, 60, () => session?.end());
     }
-    if (note && performance.now() - noteT < 5000) {
-      g.fillStyle = '#101820'; g.strokeStyle = '#3d8bff'; g.lineWidth = 2; g.beginPath(); g.roundRect(220, PH - 92, PW - 240, 76, 12); g.fill(); g.stroke();
-      g.fillStyle = '#e8ecf1'; g.font = '19px system-ui,sans-serif'; wrap(note, 234, PH - 64, PW - 268, 22, 3);
+    if (note && performance.now() - noteT < 5000 && !GV?.card?.keypad) {
+      const c = !!GV?.card, x = c ? 24 : 220, ny = PH - (c ? 172 : 92), w = PW - (c ? 48 : 240);                // on a game card: above its buttons
+      g.fillStyle = '#101820'; g.strokeStyle = '#3d8bff'; g.lineWidth = 2; g.beginPath(); g.roundRect(x, ny, w, 76, 12); g.fill(); g.stroke();
+      g.fillStyle = '#e8ecf1'; g.font = '19px system-ui,sans-serif'; wrap(note, x + 14, ny + 28, w - 28, 22, 3);
     }
     tex.needsUpdate = true;
   }

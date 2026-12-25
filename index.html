@@ -21,6 +21,7 @@
        ├── sligo/                (campus catalogue: index.html + projects.json)
        ├── letterkenny/  galway/
        ├── scenarios/            (the scenarios section)
+       ├── games/                (the games section, and the laptop page for Control Room and Floor)
        ├── models/<campus>/<room>/   posters/  documents/
 
      Edit HUB and CATALOGUES below to change titles, copy, tiles and links.
@@ -196,6 +197,25 @@
     .intro-lede{font-size:15px}
   }
 </style>
+<!-- versions written by tools/stamp.py -->
+<script type="importmap">
+{"imports":{"./viewer/batch.js":"./viewer/batch.js?v=05e3a6012e",
+ "./viewer/cables.js":"./viewer/cables.js?v=05e3a6012e",
+ "./viewer/duo.js":"./viewer/duo.js?v=05e3a6012e",
+ "./viewer/easter.js":"./viewer/easter.js?v=05e3a6012e",
+ "./viewer/equipment.js":"./viewer/equipment.js?v=05e3a6012e",
+ "./viewer/floor.js":"./viewer/floor.js?v=05e3a6012e",
+ "./viewer/gameui.js":"./viewer/gameui.js?v=05e3a6012e",
+ "./viewer/jobs.js":"./viewer/jobs.js?v=05e3a6012e",
+ "./viewer/kinds.js":"./viewer/kinds.js?v=05e3a6012e",
+ "./viewer/leaderboard.js":"./viewer/leaderboard.js?v=05e3a6012e",
+ "./viewer/net.js":"./viewer/net.js?v=05e3a6012e",
+ "./viewer/patching.js":"./viewer/patching.js?v=05e3a6012e",
+ "./viewer/scenarios.js":"./viewer/scenarios.js?v=05e3a6012e",
+ "./viewer/signs.js":"./viewer/signs.js?v=05e3a6012e",
+ "./viewer/vr.js":"./viewer/vr.js?v=05e3a6012e",
+ "./games/common.js":"./games/common.js?v=05e3a6012e"}}
+</script>
 </head>
 <body>
 
@@ -266,6 +286,14 @@
     <div class="sc-top"><h3 id="sc-title">Training scenarios</h3><span><a href="scenarios/index.html#leaderboard">Leaderboard</a> &nbsp;·&nbsp; <a href="scenarios/index.html">All scenarios &rarr;</a></span></div>
     <p>Fault-finding exercises that run in any room: a ticket names a host or a symptom, and students find the equipment from its labels and fault lights, then carry out the fix in the right order. Every run picks a different device.</p>
     <ol class="sc-list" id="sc-list"></ol>
+  </section>
+  <!-- GAMES — the same rooms and faults, played solo, in pairs or as a class -->
+  <section class="sc-sec" aria-labelledby="gm-title">
+    <div class="sc-top"><h3 id="gm-title">Games</h3><span><a href="games/index.html#board">Leaderboard</a> &nbsp;·&nbsp; <a href="games/index.html">All games &rarr;</a></span></div>
+    <p>The same rooms, faults and repairs, with other people and a clock.</p>
+    <ol class="sc-list">
+      <li><a href="games/index.html#floor"><span class="n">01</span><span><b>Control Room and Floor</b><span class="d">One player is in the room, the other has the tickets, the records and the manual. Neither can see the other’s screen.</span></span><span class="m">2 players · 12 min</span></a></li>
+    </ol>
   </section>
   <script type="module">
     try {

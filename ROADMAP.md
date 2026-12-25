@@ -12,6 +12,8 @@
 - Every device type modelled in Blender, full versions for browsers and light ones for headsets
 - Patch leads: plug in, trace, unplug and re-route between any two ports; routes and lead lengths shown; also in VR
 - Racks drawn in about 420 calls (was about 2,000), for headset frame rate
+- Game: Control Room and Floor (two players, joined only by numbers read aloud)
+- Name plates on the racks, front and back; "Read label" moves in close to a device's label
 - VR stage 1 (WebXR): room-scale, teleport, snap turn, controller and hand-pinch rays, wrist panel
 
 ## Next

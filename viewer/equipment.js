@@ -8,24 +8,11 @@
 // loadAssets() fetches the detailed models (models/assets) that dress these; see tools/blender.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { classify } from './kinds.js';
+export { classify };
 
 export const U = 0.04445;
 const W = 0.434, EAR = 0.2413;
-
-// ---------------------------------------------------------------- classification
-export function classify(type) {
-  const t = type.toLowerCase();
-  if (t.includes('loose')) return null;
-  if (t.includes('server')) return { kind: 'server', style: t.includes('dell') ? 'dell' : t.includes('hpe') ? 'hpe' : 'generic' };
-  if (t.includes('patch panel')) return { kind: 'patch' };
-  if (t.includes('switch')) return { kind: 'switch', ports: t.includes('48') ? 48 : 24 };
-  if (t.includes('battery')) return { kind: 'battery' };
-  if (t.includes('ups')) return { kind: 'ups' };
-  if (t.includes('enclosure')) return { kind: 'enclosure' };
-  if (t.includes('lab')) return { kind: 'appliance', style: 'lab' };
-  if (t.includes('shelf')) return { kind: 'shelf' };
-  return { kind: 'appliance', style: t.includes('chassis') ? 'chassis' : 'generic' };
-}
 
 // ---------------------------------------------------------------- textures
 const texCache = {};
@@ -228,7 +215,9 @@ function base(info) {
     }
   }
   function reset() { for (const p of parts) { const P = p.userData.part; P.k = P.target = 0; pose(p); } }
-  return { H, D, group, parts, add, ears, update, reset };
+  // parts still lying on the bench (a server can't go back in its rack like that)
+  const partsOut = () => parts.map(p => p.userData.part).filter(P => P.target && !P.pulseBack && !['infotag', 'power', 'ports'].includes(P.kind)).map(P => P.name);
+  return { H, D, group, parts, add, ears, update, reset, partsOut };
 }
 // Bench positions (device-local metres): the bench spans x ±0.75 around the device.
 const ASIDE = { bezel: [0.5, 0.008, -0.12], lidX: -0.5, heatsink: [[0.5, 0.004, -0.36], [0.5, 0.004, -0.5]] };
@@ -684,7 +673,7 @@ function serverDetailed(info, style, emit) {
   bl.add(sysLed, faultOn, () => on() ? 0x3d9bff : PWR_OFF);
   bl.add(strip, faultOn, () => on() ? 0x3d9bff : PWR_OFF);
   for (const p of b.parts) { const P = p.userData.part; if (P.led && P.failed) bl.add(P.led, () => P.failed && !P.replaced && on(), () => on() ? 0x37d66b : PWR_OFF); }
-  const fixedNow = () => { st.fixed = true; sysLed.material = ledMat(on() ? 0x3d9bff : PWR_OFF); powerLeds.forEach(pl => { if (pl[1] === 0xffa020) { pl[1] = 0x37d66b; pl[0].material = ledMat(on() ? 0x37d66b : PWR_OFF); } }); };
+  const fixedNow = () => { st.fixed = true; info.healed = true; sysLed.material = ledMat(on() ? 0x3d9bff : PWR_OFF); powerLeds.forEach(pl => { if (pl[1] === 0xffa020) { pl[1] = 0x37d66b; pl[0].material = ledMat(on() ? 0x37d66b : PWR_OFF); } }); };
   function click(p) {
     const P = p.userData.part;
     if (P.kind === 'power') {
@@ -999,7 +988,7 @@ function ups(info, emit, isPack) {
       if (P.failed && !P.replaced) {
         P.replaced = true; freshBattery(P.body, M); P.target = 0; fixedUps = true;
         if (lcd) { lcd.material.map = lcdTex(['ONLINE', 'CHARGING'], false); lcd.material.needsUpdate = true; }
-        emit('battery_replaced'); return 'New battery cartridge fitted – UPS self-test passed';
+        info.healed = true; emit('battery_replaced'); return 'New battery cartridge fitted – UPS self-test passed';
       }
       P.target = 0; emit('battery_in'); return `${P.name} reinserted`;
     }

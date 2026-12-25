@@ -14,6 +14,7 @@ to add another room.
     index.html                     Hub: campus catalogues, live scan, intro, scenarios
     sligo/  letterkenny/  galway/  Campus catalogues: index.html + projects.json (one entry per room)
     scenarios/                     Scenarios section (reads the list from viewer/scenarios.js)
+    games/                         Games section, and the laptop page for Control Room and Floor
     viewer/                        The room viewer: training model, scan, combined, bench, VR, AR, scenarios
     models/<campus>/<room>/        A room: room.json, model, scans, preview.sog (made with tools/)
     posters/<campus>/              Room thumbnails;  posters/scenarios/ scenario thumbnails
@@ -33,6 +34,23 @@ to add another room.
 
 The editor keeps its settings and token separate from the Design Archive's, so publishing here never
 touches the archive repo, even though both sites are on the same domain.
+
+## Games
+The games run the same faults and repairs in the same rooms. Start them from the Games page (`games/index.html`).
+
+**Control Room and Floor** (two players, 12 to 24 minutes). One player is in the room (`viewer/index.html?game=floor`), in the
+headset or on a second computer, and never sees the ticket. The other is at a laptop (`games/control.html`) with the tickets,
+asset register, network records, notices, spare parts list, manual and room plan, and can't see the room.
+- **No connection between the screens.** Both make the same shift from a 4-digit game code (`viewer/duo.js`). Control reads out a
+  permit number to start each job in the room, and the Floor reads back a completion code, which also carries the number of
+  mistakes. Both screens must have the same room chosen.
+- **Three levels:** Starter (3 jobs), Standard (4) and Expert (5). From Standard on, some alarms belong to someone else and must
+  be left alone: only Control's notices say which.
+- **Eight kinds of job:** disk, power supply, fan, memory, UPS battery, new desk connection, lost link, unrecorded lead. Each is
+  split so that neither player can finish it alone. Part numbers and records change with every code.
+- Score is time + 30 s a hint + 60 s a mistake; a major incident counts as three mistakes. Teams can add themselves to the board.
+- In the headset, the code, permit, spare parts and completion code screens are on the wrist panel.
+- If a page is closed by accident: Control's page offers to carry on, and the Floor keys in the game code and the current permit.
 
 ## Leaderboard
 The Scenarios page has a leaderboard of the fastest completed runs. Score = time + 30 s per hint + 60 s per
@@ -100,7 +118,7 @@ room setup (Space Setup); without it, points land on the floor.
   button switches; `?detail=full|light` forces one. They are generic: no logos, not a copy of any product.
 - Devices at rest in the racks are drawn together (`viewer/batch.js`), so the whole room is about 420 draw calls. A
   device is drawn on its own only while it is selected, slid out or on the bench.
-- **Patch leads** (`viewer/patching.js`, `viewer/cables.js`). Every plugged port has a lead that goes somewhere: patch panel
+- **Patch leads** (`viewer/net.js`, `viewer/patching.js`, `viewer/cables.js`). Every plugged port has a lead that goes somewhere: patch panel
   to switch, or switch to a server's network port.
   - Tap a free port: a lead is plugged in and the other end is in your hand. Tap the port for the other end, on any device.
     With a mouse or a VR controller, the lead follows the pointer, and pointing at a free port previews the route.

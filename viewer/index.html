@@ -54,7 +54,7 @@
   .seg{display:inline-flex;margin-right:8px} .seg button{border-radius:0} .seg button:first-child{border-radius:8px 0 0 8px} .seg button:last-child{border-radius:0 8px 8px 0;border-left:0}
   #sload{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#101820f2;border:1px solid var(--line);padding:12px 18px;border-radius:10px;display:none}
   body:not(.scan):not(.mixed) #bQ{display:none}
-  body.scan #bModel,body.scan #bCab,body.scan #hands,body.scan #bSlide,body.scan #bIso{display:none!important}
+  body.scan #bModel,body.scan #bCab,body.scan #hands,body.scan #bSlide,body.scan #bIso,body.scan #bLook{display:none!important}
   body.mixed #bModel,body.mixed #bCab,body.mixed #bIso{display:none!important}
   #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#101820f2;border:1px solid var(--acc);padding:8px 14px;border-radius:10px;display:none;font-size:13.5px;max-width:90vw;text-align:center}
   #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute)}
@@ -90,18 +90,18 @@
   <dl>
     <dt>Hostname</dt><dd id="iHost"></dd>
     <dt>Position</dt><dd id="iU"></dd>
-    <dt>Size</dt><dd id="iSize"></dd>
-    <dt>Object</dt><dd id="iId" style="font-family:ui-monospace,monospace;font-size:12px"></dd>
+    <dt class="x-id">Size</dt><dd class="x-id" id="iSize"></dd>
+    <dt class="x-id">Object</dt><dd class="x-id" id="iId" style="font-family:ui-monospace,monospace;font-size:12px"></dd>
   </dl>
   <div class="row">
-    <button id="bEaster" style="display:none"></button><button id="bSlide">Slide out</button><button id="bIso">Isolate rack</button><button id="bClose">Close</button>
+    <button id="bEaster" style="display:none"></button><button id="bLook" title="Move in close to the label on this side of the device">Read label</button><button id="bSlide">Slide out</button><button id="bIso">Isolate rack</button><button id="bClose">Close</button>
   </div>
   <div id="hands" style="display:none">
     <div class="row"><button id="bBench">Work on bench</button><button id="bTurn" style="display:none">Turn around</button></div>
     <div id="task"></div>
     <div id="ports" style="display:none"></div>
   </div>
-  <div class="note">Device type read from the scan (bezels, logos, U height). Confirm against the room's asset register.</div>
+  <div class="note x-id">Device type read from the scan (bezels, logos, U height). Confirm against the room's asset register.</div>
 </div>
 <div id="list"><input id="q" placeholder="Search hostname, service tag, type or rack (e.g. atu-db01, UPS, B4)"><div class="items" id="items"></div></div>
 <div id="tip"></div>
@@ -114,19 +114,27 @@ addEventListener('error',e=>{const l=document.getElementById('load'); if(l) l.te
 addEventListener('unhandledrejection',e=>{const l=document.getElementById('load'); if(l) l.textContent='Could not start the viewer: '+(e.reason&&e.reason.message||e.reason);});
 </script>
 <!-- versions written by tools/stamp.py: a new page never runs with old cached scripts -->
-<script>window.BUILD='c437b4d354'</script>
+<script>window.BUILD='05e3a6012e'</script>
 <script type="importmap">
 {"imports":{"three":"../lib/three/three.module.js",
  "three/addons/":"../lib/three/addons/",
  "playcanvas":"../lib/playcanvas/playcanvas.mjs",
- "./batch.js":"./batch.js?v=c437b4d354",
- "./cables.js":"./cables.js?v=c437b4d354",
- "./easter.js":"./easter.js?v=c437b4d354",
- "./equipment.js":"./equipment.js?v=c437b4d354",
- "./leaderboard.js":"./leaderboard.js?v=c437b4d354",
- "./patching.js":"./patching.js?v=c437b4d354",
- "./scenarios.js":"./scenarios.js?v=c437b4d354",
- "./vr.js":"./vr.js?v=c437b4d354"}}
+ "./batch.js":"./batch.js?v=05e3a6012e",
+ "./cables.js":"./cables.js?v=05e3a6012e",
+ "./duo.js":"./duo.js?v=05e3a6012e",
+ "./easter.js":"./easter.js?v=05e3a6012e",
+ "./equipment.js":"./equipment.js?v=05e3a6012e",
+ "./floor.js":"./floor.js?v=05e3a6012e",
+ "./gameui.js":"./gameui.js?v=05e3a6012e",
+ "./jobs.js":"./jobs.js?v=05e3a6012e",
+ "./kinds.js":"./kinds.js?v=05e3a6012e",
+ "./leaderboard.js":"./leaderboard.js?v=05e3a6012e",
+ "./net.js":"./net.js?v=05e3a6012e",
+ "./patching.js":"./patching.js?v=05e3a6012e",
+ "./scenarios.js":"./scenarios.js?v=05e3a6012e",
+ "./signs.js":"./signs.js?v=05e3a6012e",
+ "./vr.js":"./vr.js?v=05e3a6012e",
+ "../games/common.js":"../games/common.js?v=05e3a6012e"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -135,10 +143,13 @@ import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
 import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {build,partOf,loadAssets,assetLevel} from './equipment.js';
-import {createNet} from './patching.js';
+import {nameDevices} from './kinds.js';
+import {createNet} from './net.js';
 import {initCables} from './cables.js';
 import {createBatch} from './batch.js';
 import {initScenarios} from './scenarios.js';
+import {createGameUI} from './gameui.js';
+import {createSigns} from './signs.js';
 import {initVR} from './vr.js';
 import {initEaster} from './easter.js';
 
@@ -149,7 +160,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0d1014);
 scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer),0.04).texture;
 const camera=new THREE.PerspectiveCamera(55,1,0.02,60);
-const controls=new OrbitControls(camera,canvas); controls.enableDamping=true; controls.maxDistance=14; controls.minDistance=0.3;
+const controls=new OrbitControls(camera,canvas); controls.enableDamping=true; controls.maxDistance=14; controls.minDistance=0.12;
 scene.add(new THREE.HemisphereLight(0xdfe8ff,0x2a2a30,1.6));
 const dl=new THREE.DirectionalLight(0xffffff,0.8); dl.position.set(2,5,3); scene.add(dl);
 const dl2=new THREE.DirectionalLight(0xffffff,0.5); dl2.position.set(-2,4,-3); scene.add(dl2);
@@ -185,6 +196,7 @@ scene.add(root);
 document.getElementById('load').remove();
 
 const devices=[], cabling=[], racks={};
+createSigns(root,meta.racks);                                // rack names, front and back
 root.traverse(o=>{
   if(!o.isMesh) return;
   if(o.name.startsWith('DEV_')||o.name.startsWith('LOOSE_')){
@@ -197,19 +209,8 @@ root.traverse(o=>{
 });
 
 // ---- procedural 3D equipment models ----
-// Hostnames and service tags (what students read off labels and look up in the Devices list)
-{ const roles=['web','app','db','file','vm','mail','dc','bkp','mon','dev','lab','print'];
-  const ch='0123456789BCDFGHJKLMNPQRSTVWXYZ'; let k=0;
-  const sorted=[...devices].sort((a,b)=>a.name.localeCompare(b.name));
-  for(const o of sorted){ const d=o.userData.info, t=d.type.toLowerCase(), r=d.rack.toLowerCase();
-    let hsh=0; for(const c of d.id) hsh=(hsh*31+c.charCodeAt(0))>>>0;
-    d.serviceTag=Array.from({length:7},(_,i)=>ch[(hsh>>>(i*4))%ch.length]).join('');
-    if(t.includes('server')){ d.hostname=`atu-${roles[k%roles.length]}${String(Math.floor(k/roles.length)+1).padStart(2,'0')}`; k++; }
-    else if(t.includes('patch panel')) d.hostname=`pp-${r}-u${d.u_bottom}`;
-    else if(t.includes('switch')) d.hostname=`sw-${r}-u${d.u_bottom}`;
-    else if(t.includes('battery')) d.hostname=`ups-${r}-bp`;
-    else if(t.includes('ups')) d.hostname=`ups-${r}`;
-    d.power=true; } }
+// Hostnames and service tags are what students read off labels and look up in the Devices list (viewer/kinds.js)
+nameDevices(devices.map(o=>o.userData.info));
 const HINTS={server:'Tap parts: bezel, information tag, drives, top cover, then air shroud, fans, risers, heatsinks and memory; power supplies at the rear. Removed parts sit on the bench – tap them to refit.',switch:'Tap a free port to plug in a lead, then tap the port for the other end. Tap a port in use to see where its lead goes; tap it again to unplug it. The power supply pulls out at the rear.',
  patch:'Tap a free port to plug in a lead, then tap the port for the other end. Tap a port in use to see where its lead goes; tap it again to unplug it.',ups:'Tap the front bezel, then the battery cartridges.',battery:'Tap the front bezel, then the battery cartridges.',
  enclosure:'Tap a blade to pull it out; power supplies pull out at the rear.',appliance:'Tap the top cover, then the module inside.',shelf:'Tap a device to lift it off the shelf.'};
@@ -263,8 +264,8 @@ function setOutline(o){
 const toastEl=document.getElementById('toast'); let toastT=0;
 function toast(m){ vr?.notify(m); toastEl.textContent=m; toastEl.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>toastEl.style.display='none',2800); }
 let scen=null, vr=null, arSaved=null;
-let leads=null;
-function taskEvent(o,e,arg){ scen?.onEvent(o,e,arg); updHands(); }
+let leads=null, game=null;                       // game: Control Room and Floor, On Call or Sabotage (?game=…)
+function taskEvent(o,e,arg){ scen?.onEvent(o,e,arg); game?.onEvent(o?.name??null,e,arg); updHands(); }
 function updHands(){
   const el=document.getElementById('hands'), M=sel?.userData.model;
   if(!M||!modelsOn||viewMode==='scan'){ el.style.display='none'; return; }
@@ -297,10 +298,16 @@ function fromBench(){
   if(M.detail){ M.detail.reset(); M.detail.group.visible=false; M.model.group.visible=true; }
   M.model.setBench?.(false); batch.touch();
   M.spinT=0; o.userData.target=0; o.userData.liftTarget=0; bench=null; trolley.visible=false;
+  const d=o.userData.info; if(d.healed){ d.healed=false; d.faults=null; rebuild(o); }      // repaired: its lights in the rack go back to normal
   document.getElementById('bSlide').textContent='Slide out'; updHands(); taskEvent(o,'return_rack');
 }
+// during a scenario or a game, a device can't go back in its rack with parts still on the bench
+function benchClear(){
+  const out=bench&&(game||scen?.active())?active(bench).partsOut?.():null; if(!out?.length) return true;
+  toast(`Put these back first: ${out.slice(0,3).join(', ')}${out.length>3?` and ${out.length-3} more`:''}`); return false;
+}
 document.getElementById('bTurn').onclick=()=>{ if(!bench) return; const M=bench.userData.model; M.spinT=M.spinT?0:1; updHands(); };
-document.getElementById('bBench').onclick=()=>{ if(!sel) return; if(bench===sel) fromBench(); else toBench(sel); };
+document.getElementById('bBench').onclick=()=>{ if(!sel||!benchClear()) return; if(bench===sel) fromBench(); else toBench(sel); };
 // service trolley (top at bench height)
 const trolley=new THREE.Group(); trolley.visible=false; scene.add(trolley);
 { const m=new THREE.MeshStandardMaterial({color:0x5a6270,metalness:.6,roughness:.4});
@@ -442,6 +449,8 @@ function select(o,focus=false){
   document.getElementById('iRack').textContent=`Rack ${d.rack} · Row ${d.rack[0]}`;
   document.getElementById('iType').textContent=d.type; document.getElementById('iFault').textContent='';
   document.getElementById('iHost').textContent=d.hostname?`${d.hostname}${d.serviceTag&&/server/i.test(d.type)?' · tag '+d.serviceTag:''}`:'–';
+  document.getElementById('bLook').style.display=d.hostname?'':'none';
+  if(game?.secret){ const q=game.describe(o); document.getElementById('iType').textContent=q.title; document.getElementById('iHost').textContent=q.name; }
   document.getElementById('iU').textContent=d.u_bottom? (d.height_u>1?`U${d.u_bottom}–U${d.u_top} (${d.height_u}U)`:`U${d.u_bottom} (1U)`):'Not rack-mounted';
   document.getElementById('iSize').textContent=`${(d.size[0]*1000)|0} × ${(d.size[1]*1000)|0} × ${(d.size[2]*1000)|0} mm`;
   document.getElementById('iId').textContent=d.id;
@@ -454,13 +463,21 @@ function select(o,focus=false){
   }
 }
 document.getElementById('bClose').onclick=()=>select(null);
+// move in close to the label: servers and UPS units have it on the front, switches and patch panels on the left ear
+function lookAtLabel(o){
+  const d=o.userData.info, k=o.userData.model?.kind, n=d.front_normal[2]<0?-1:1, ear=k==='switch'||k==='patch';
+  const x=ear?-0.229:k==='ups'?-0.12:-0.15, z=d.size[2]/2+(ear?0.004:0.02);
+  const p=new THREE.Vector3(d.center[0]+n*x,d.center[1],d.center[2]+n*z).add(o.position).sub(o.userData.home);
+  goView([p.x+n*0.03,p.y+0.03,p.z+n*(ear?0.17:0.24)],p.toArray());
+}
+document.getElementById('bLook').onclick=()=>{ if(sel) lookAtLabel(sel); };
 // easter egg (room.json "easterEgg"): open the box
 let egg=null;
 const bEaster=document.getElementById('bEaster');
 function syncEgg(){ const on=!!(egg&&sel&&egg.isEgg(sel)); bEaster.style.display=on?'':'none'; if(on){ bEaster.textContent=egg.label(); bEaster.disabled=egg.busy(); } }
 bEaster.onclick=()=>{ egg?.toggle(); syncEgg(); };
 document.getElementById('bSlide').onclick=()=>{
-  if(!sel) return; if(bench===sel){fromBench();return;} const d=sel.userData.info;
+  if(!sel) return; if(bench===sel){ if(benchClear()) fromBench(); return; } const d=sel.userData.info;
   sel.userData.target=sel.userData.target>0?0:Math.min(0.55,d.size[2]*0.75); sel.userData.liftTarget=0;
   document.getElementById('bSlide').textContent=sel.userData.target>0?'Push in':'Slide out';
 };
@@ -486,7 +503,7 @@ function pickPartRay(ray){ if(!modelsOn||viewMode==='scan') return null;
   const under=!bench&&leads?.held()?pickDeviceRay(ray)?.object:null, tgt=bench||(under?.userData.model?.model.ports?under:sel); const m=active(tgt); if(!m) return null;
   for(const h of ray.intersectObject(m.group,true)){ if(!visChain(h.object)) continue; const p=partOf(h.object)||null; if(p&&p.userData.part.kind==='ports'&&h.instanceId==null) continue;
     lastHit=h; lastTgt=tgt; if(p&&!bench&&!['ports','power'].includes(p.userData.part.kind)) return null; return p; } return null; }
-function clickPart(p,hit){ const o=lastTgt; if(o&&o!==sel) select(o); return active(o).click(p,hit); }
+function clickPart(p,hit){ const g=game?.gate?.(); if(g) return g; const o=lastTgt; if(o&&o!==sel) select(o); return active(o).click(p,hit); }
 const portHit=p=>p&&p.userData.part.kind==='ports'&&lastHit?.instanceId!=null?{id:lastTgt.name,port:lastHit.instanceId+1}:null;
 function pick(ev){ setPtr(ev); ray.setFromCamera(ptr,camera); return pickDeviceRay(ray)?.object||null; }
 function pickDeviceRay(ray){ return ray.intersectObjects(devices.filter(o=>o.visible),false)[0]||null; }
@@ -501,7 +518,7 @@ canvas.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return;
   const o=pick(e);
   if(hov&&hov!==sel) setGlow(hov,0); hov=o;
   if(o){ if(o!==sel) setGlow(o,0x07182e); tip.style.display='block'; tip.style.left=e.clientX+12+'px'; tip.style.top=e.clientY+12+'px';
-    const d=o.userData.info; tip.textContent=d.hostname?`${d.hostname} · ${d.type}`:`${d.rack} · ${d.u_bottom?'U'+d.u_bottom:''} ${d.type}`; canvas.style.cursor='pointer';}
+    const d=o.userData.info; tip.textContent=game?.secret?`Rack ${d.rack}${d.u_bottom?', U'+d.u_bottom:''}`:d.hostname?`${d.hostname} · ${d.type}`:`${d.rack} · ${d.u_bottom?'U'+d.u_bottom:''} ${d.type}`; canvas.style.cursor='pointer';}
   else{tip.style.display='none';canvas.style.cursor='';}});
 
 // device list
@@ -540,10 +557,11 @@ renderer.setAnimationLoop(()=>{
   if(!renderer.xr.isPresenting) controls.update(); syncScanCamera(); renderer.render(scene,camera);
 });
 leads=initCables({net,scene,racks:meta.racks,modelled,toast,light:lowEnd,getSel:()=>sel,select:o=>select(o),goView,iso:()=>iso,aspect:()=>camera.aspect,
+  secret:()=>!!game?.secret, putBack:l=>!!game&&!l.own&&!l.tag,
   visible:()=>modelsOn&&viewMode!=='scan'&&root.visible, portsEl:()=>document.getElementById('ports'), emit:(id,e,arg)=>taskEvent(devices.find(o=>o.name===id),e,arg)});
 scen=initScenarios({prepareLeads:l=>leads.prepare(l),room:{path:ROOM_PATH,name:room.name},modelled, rebuild, fromBench, select:(o,f)=>select(o,f), toast, view:v=>goView(...V[v]), listChanged:()=>renderList(document.getElementById('q').value)});
 egg=initEaster({scene,room,devices,toast,changed:()=>{ syncEgg(); vr?.refresh?.(); }});
-vr=initVR({renderer,scene,camera,controls,room,scen,toast,egg,leads,portHit,
+vr=initVR({renderer,scene,camera,controls,room,scen,toast,egg,leads,portHit,game:()=>game,
   getSel:()=>sel, getBench:()=>bench, select:o=>select(o), click:id=>document.getElementById(id).click(),
   pickPartRay:r=>pickPartRay(r), lastHit:()=>lastHit, pickDeviceRay:r=>pickDeviceRay(r),
   clickPart, floorTargets:()=>[root],
@@ -552,15 +570,30 @@ vr=initVR({renderer,scene,camera,controls,room,scen,toast,egg,leads,portHit,
     if(ar){ arSaved={bg:scene.background}; scene.background=null; for(const o of shellMeshes) if(o.name==='Floor'){ arSaved.floor=o.visible; o.visible=false; } } },
   onExit:(ar)=>{ document.body.classList.remove('xr');
     if(ar&&arSaved){ scene.background=arSaved.bg; for(const o of shellMeshes) if(o.name==='Floor') o.visible=arSaved.floor; arSaved=null; } }});
+// ---- games: ?game=floor | oncall | sabotage. Each puts the room into the state it needs with setRoom()
+function setRoom(faults,patch){
+  fromBench(); select(null); leads.prepare([]); patch?.(net);
+  for(const o of modelled){ const d=o.userData.info, f=faults.get(o.name)||null;
+    if(JSON.stringify(d.faults||null)!==JSON.stringify(f)||d.power===false||d.healed||d.freePorts?.length){ d.faults=f; d.power=true; d.healed=false; d.freePorts=[]; rebuild(o); } }
+  leads.touch();
+}
+const GAMES={floor:['./floor.js','initFloor']}, GAME=GAMES[QS.get('game')];
+if(GAME){
+  document.body.classList.add('game'); const ui=createGameUI({changed:()=>vr?.refresh?.()});
+  const mod=await import(GAME[0]);
+  game=mod[GAME[1]]({ui,infos:INFOS,byId,room:{path:ROOM_PATH,name:room.name},modelled,net,leads,egg,toast,rebuild,setRoom,select,focus:id=>select(devices.find(x=>x.name===id),true),view:v=>goView(...V[v]),listChanged:()=>renderList(document.getElementById('q').value)});
+  game.ui=ui;
+}
 if(location.hash==='#scenarios') scen.toggle();
 // ?scenario=<id> starts that scenario straight away (from the catalogue's Scenarios panel)
 { const sid=QS.get('scenario'); if(sid) setTimeout(()=>scen.start(sid),300); }
 window.__ready=true;
-window.__api={vr:()=>vr,
+window.__api={vr:()=>vr, game:()=>game, setRoom, look:id=>lookAtLabel(devices.find(x=>x.name===id)),
   // world-space volume of every device model in its rack (for tools/cut_shell.py)
   deviceBoxes:()=>{ const out=[]; for(const o of modelled){ o.updateMatrixWorld(true); const b=new THREE.Box3().setFromObject(o.userData.model.model.group,true);
     out.push({id:o.name,min:b.min.toArray(),max:b.max.toArray(),n:o.userData.info.front_normal}); } return out; },
   bench:id=>{select(devices.find(x=>x.name===id));toBench(sel);},
+ partPos:name=>{const m=active(bench||sel), p=m.parts.find(q=>q.name===name); return p?p.userData.part.home.toArray().map(v=>+v.toFixed(3)):null;},
  part:(name,inst)=>{const m=active(bench||sel);const p=m.parts.find(q=>q.name===name);const r=m.click(p,inst!=null?{instanceId:inst}:null);toast(r);return r;},
  batch:()=>batch, leads:()=>leads, net:()=>net, stats:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries}), iso:()=>document.getElementById('bIso').click(),
  scen:()=>scen, info:id=>{const d=devices.find(x=>x.name===id).userData.info; return {faults:d.faults,freePorts:d.freePorts,hostname:d.hostname,type:d.type,power:d.power};}, rebuild:id=>rebuild(devices.find(x=>x.name===id)),

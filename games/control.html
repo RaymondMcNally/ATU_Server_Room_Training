@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control Room — Games, ATU Server Rooms</title>
+<meta name="description" content="The laptop side of Control Room and Floor: tickets, records and the manual for a partner who is in the virtual server room.">
+<link rel="icon" type="image/png" href="../logo.png">
+<!-- ==========================================================================
+     CONTROL ROOM — the laptop side of Control Room and Floor.
+     The shift (tickets, records, codes) is made by viewer/duo.js from a 4-digit game code; the room side
+     (viewer/floor.js) makes the same shift from the same code, so the two screens need no link between them.
+     ========================================================================== -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Inter:wght@400;450;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="games.css?v=05e3a6012e">
+<!-- versions written by tools/stamp.py -->
+<script type="importmap">
+{"imports":{"../viewer/batch.js":"../viewer/batch.js?v=05e3a6012e",
+ "../viewer/cables.js":"../viewer/cables.js?v=05e3a6012e",
+ "../viewer/duo.js":"../viewer/duo.js?v=05e3a6012e",
+ "../viewer/easter.js":"../viewer/easter.js?v=05e3a6012e",
+ "../viewer/equipment.js":"../viewer/equipment.js?v=05e3a6012e",
+ "../viewer/floor.js":"../viewer/floor.js?v=05e3a6012e",
+ "../viewer/gameui.js":"../viewer/gameui.js?v=05e3a6012e",
+ "../viewer/jobs.js":"../viewer/jobs.js?v=05e3a6012e",
+ "../viewer/kinds.js":"../viewer/kinds.js?v=05e3a6012e",
+ "../viewer/leaderboard.js":"../viewer/leaderboard.js?v=05e3a6012e",
+ "../viewer/net.js":"../viewer/net.js?v=05e3a6012e",
+ "../viewer/patching.js":"../viewer/patching.js?v=05e3a6012e",
+ "../viewer/scenarios.js":"../viewer/scenarios.js?v=05e3a6012e",
+ "../viewer/signs.js":"../viewer/signs.js?v=05e3a6012e",
+ "../viewer/vr.js":"../viewer/vr.js?v=05e3a6012e",
+ "./common.js":"./common.js?v=05e3a6012e"}}
+</script>
+</head>
+<body>
+<div class="sheet wide">
+  <div class="strip">
+    <a class="logo" href="../index.html" aria-label="Server Rooms — home"><img id="logo-img" src="../logo.png" alt="ATU"></a>
+    <button class="theme" id="theme-btn" aria-label="Switch colour theme"></button>
+  </div>
+  <header class="titleblock">
+    <div>
+      <p class="institution"><a href="index.html">← Games</a><br>Control Room and Floor</p>
+      <h1 class="collection-name">Control Room</h1>
+    </div>
+    <div class="desk-stats" id="stats" hidden></div>
+  </header>
+  <main id="app"><p class="intro">Loading the records…</p></main>
+</div>
+<script type="module">
+import { makeMission, newCode, isCode, LEVELS, PENALTY_INCIDENT, bankSlot } from '../viewer/duo.js';
+import { nameDevices, classify } from '../viewer/kinds.js';
+import { portCount, portName } from '../viewer/net.js';
+import * as LB from '../viewer/leaderboard.js';
+import { $, el, theme, rooms, loadRoom, qrInto, clock, plural } from './common.js';
+
+theme(); const app = $('app'), stats = $('stats');
+const ROOMS = await rooms('floor'); if (!ROOMS.length) { app.innerHTML = '<p class="intro">No room offers this game yet.</p>'; throw new Error('no rooms'); }
+const KEY = 'srooms-duo-desk';
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ code: S.code, room: S.room.path, at: S.at, t0: S.t0, log: S.log, hints: S.hints, when: Date.now() })); } catch (e) {} };
+const forget = () => { try { localStorage.removeItem(KEY); } catch (e) {} };
+let S = { room: ROOMS[0], level: 1, code: newCode(1), at: 0, t0: 0, log: [], hints: 0 }, M = null, tick = 0;
+
+// ---------------------------------------------------------------- before the shift
+function setup() {
+  document.body.classList.remove('playing'); clearInterval(tick); stats.hidden = true; app.replaceChildren();
+  const url = () => new URL(`../viewer/index.html?room=${S.room.path}&game=floor`, location.href).href;
+  app.append(el('p', { class: 'intro' }, 'You have the tickets, the records and the manual. Your partner is on the Floor and has the room. Neither of you can see the other’s screen, so everything has to be said out loud.'));
+  const g = el('div', { class: 'setup' }); app.append(g);
+  // 1 level
+  const lv = el('div', { class: 'lvls', role: 'radiogroup', 'aria-label': 'Level' });
+  const drawLv = () => lv.replaceChildren(...Object.values(LEVELS).map(l => el('button', { class: 'lv', role: 'radio', 'aria-checked': String(S.level === l.id), onclick() { S.level = l.id; S.code = newCode(l.id); drawLv(); drawCode(); } }, el('b', {}, l.name), el('span', {}, l.blurb), el('small', {}, `About ${l.par} minutes`))));
+  drawLv();
+  const s1 = el('section', {}, el('h2', {}, el('i', {}, '1'), 'Choose a level'), lv);
+  if (ROOMS.length > 1) s1.append(el('label', { class: 'fld' }, 'Room', el('select', { onchange(e) { S.room = ROOMS[+e.target.value]; drawLink(); } }, ...ROOMS.map((r, i) => el('option', { value: i, selected: r === S.room ? '' : null }, `${r.title}, ${r.campus.name}`)))));
+  // 2 the other screen
+  const link = el('input', { readonly: '', 'aria-label': 'Address of the room for your partner', onfocus(e) { e.target.select(); } }), qr = el('div', { class: 'qr' });
+  const drawLink = () => { link.value = url(); qrInto(qr, url()); }; drawLink();
+  const s2 = el('section', {}, el('h2', {}, el('i', {}, '2'), 'Open the room for your partner'),
+    el('p', {}, 'In a headset: open this site in its browser, choose Games, then “I’m on the Floor”. The room opens and “Enter VR” is at the top.'),
+    el('p', {}, 'On a second computer, a tablet or a phone: use this address or the QR code.'),
+    el('div', { class: 'linkrow' }, link, el('button', { class: 'btn', async onclick(e) { try { await navigator.clipboard.writeText(url()); e.target.textContent = 'Copied'; } catch (x) { link.focus(); link.select(); } setTimeout(() => { e.target.textContent = 'Copy'; }, 1500); } }, 'Copy')), qr);
+  // 3 code
+  const cd = el('div', { class: 'bigcode' }), drawCode = () => { cd.textContent = S.code.split('').join(' '); }; drawCode();
+  const s3 = el('section', {}, el('h2', {}, el('i', {}, '3'), 'Read out the game code'), cd,
+    el('p', {}, 'The Floor keys it in. When they say they’re ready, start the shift: the clock starts with it.'),
+    el('div', { class: 'acts' }, el('button', { class: 'btn main', onclick: begin }, 'Start the shift'), el('button', { class: 'btn', onclick() { S.code = newCode(S.level); drawCode(); } }, 'New code')));
+  g.append(s1, s2, s3);
+  // a shift that was interrupted (the page was closed or refreshed)
+  let old = null; try { old = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  const oldRoom = old && ROOMS.find(r => r.path === old.room);
+  if (old && oldRoom && isCode(old.code) && Date.now() - old.when < 2 * 3600e3) app.prepend(el('div', { class: 'resume' }, `Shift ${old.code} was still running, on job ${old.at + 1}.`, el('button', { class: 'btn', async onclick() { S = { ...S, ...old, room: oldRoom, level: 0 }; await play(); } }, 'Carry on'), el('button', { class: 'btn quiet', onclick(e) { forget(); e.target.parentElement.remove(); } }, 'Forget it')));
+}
+async function begin() { S.at = 0; S.log = []; S.hints = 0; S.t0 = Date.now(); await play(); }
+
+// ---------------------------------------------------------------- the shift
+let refs = null;
+async function play() {
+  const R = await loadRoom(S.room); nameDevices(R.devices); M = makeMission(S.code, R.devices, S.room.path); S.level = M.level.id; save();
+  document.body.classList.add('playing'); app.replaceChildren(); const L = el('div', { class: 'desk-l' }), D = el('div', { class: 'desk-r' }); app.append(el('div', { class: 'desk' }, L, D));
+  refs = { ticket: L }; reference(D, R); ticket(); stats.hidden = false; clearInterval(tick); tick = setInterval(drawStats, 500); drawStats(); scrollTo(0, 0);
+}
+const totals = () => { const m = S.log.reduce((s, q) => s + (q.bad ? 0 : q.m), 0), b = S.log.filter(q => q.bad).length; return { mistakes: m, incidents: b, hints: S.hints }; };
+function drawStats() {
+  const t = totals(), ms = Date.now() - S.t0; const v = [['Time', clock(ms)], ['Job', `${Math.min(S.at + 1, M.jobs.length)}/${M.jobs.length}`], ['Hints', t.hints], ['Mistakes', t.mistakes + t.incidents * PENALTY_INCIDENT]];
+  if (stats.children.length !== v.length) stats.replaceChildren(...v.map(([k]) => el('div', {}, el('small', {}, k), el('b', {}))));
+  v.forEach(([, x], i) => { const b = stats.children[i].querySelector('b'); if (b.textContent !== String(x)) b.textContent = x; }); stats.classList.toggle('late', ms > M.level.par * 60e3);
+}
+function ticket(flash) {
+  const L = refs.ticket, j = M.jobs[S.at], used = S.log[S.at]?.used || 0; void used; let shown = j.shown || 0; L.replaceChildren();
+  if (flash) L.append(el('div', { class: 'flash ' + (flash.bad ? 'bad' : 'ok'), role: 'status' }, el('b', {}, flash.head), el('span', {}, flash.text)));
+  const hints = el('ol', { class: 'hints' }), hb = el('button', { class: 'btn' });
+  const drawH = () => { hints.replaceChildren(...j.hints.slice(0, shown).map(h => el('li', {}, h))); hb.textContent = shown >= j.hints.length ? 'No more hints' : shown ? 'Another hint' : 'Hint'; hb.disabled = shown >= j.hints.length; };
+  hb.onclick = () => { shown++; j.shown = shown; S.hints++; save(); drawH(); drawStats(); }; drawH();
+  const inp = el('input', { inputmode: 'numeric', maxlength: 4, autocomplete: 'off', 'aria-label': 'Completion code', placeholder: '0000' }), msg = el('p', { class: 'cmsg', role: 'status' });
+  inp.oninput = () => { inp.value = inp.value.replace(/\D/g, ''); msg.textContent = ''; if (inp.value.length === 4) check(inp.value, inp, msg); };
+  L.append(el('article', { class: 'ticket' },
+    el('div', { class: 'th' }, el('span', { class: 'pr ' + j.priority.toLowerCase() }, j.priority), el('span', {}, `Ticket ${j.n} of ${M.jobs.length}`), el('span', {}, j.from)),
+    el('h2', {}, j.title), ...j.ticket.map(t => el('p', {}, t)),
+    el('div', { class: 'permit' }, el('div', {}, el('small', {}, 'Permit number'), el('b', {}, j.permit.split('').join(' '))), el('p', {}, S.at ? 'Read it out first: the job starts in the room when the Floor keys it in.' : 'Read this out first. The fault appears in the room when the Floor keys it in. Then tell them what you need.')),
+    el('div', { class: 'hintbox' }, hints, el('div', { class: 'acts' }, hb, el('small', {}, 'Each hint adds 30 seconds'))),
+    el('div', { class: 'done' }, el('label', {}, 'Completion code from the Floor', inp), msg)));
+  L.append(el('ol', { class: 'jobs' }, ...M.jobs.map((q, i) => { const r = S.log[i]; return el('li', { class: r ? (r.bad ? 'bad' : 'ok') : i === S.at ? 'now' : '' }, el('span', {}, r ? (r.bad ? '✕' : '✓') : q.n), el('b', {}, i <= S.at ? q.title : 'Waiting'), el('small', {}, r ? (r.bad ? 'Major incident' : r.m ? plural(r.m, 'mistake') : 'No mistakes') : i === S.at ? 'Open now' : '')); })));
+  L.append(el('p', { class: 'skip' }, 'Can’t finish it? ', el('button', { class: 'linkish', onclick() { if (confirm('Give up on this job? It counts as a major incident.')) close(true, 0, true); } }, 'Skip this job')));
+}
+function check(c, inp, msg) {
+  const j = M.jobs[S.at], m = j.codes.indexOf(c);
+  if (m < 0 && c !== j.fail) { msg.textContent = M.jobs.slice(0, S.at).some(q => q.codes.includes(c) || q.fail === c) ? 'That code closed an earlier job.' : 'That code doesn’t match. Ask the Floor to read it again.'; inp.select(); return; }
+  close(m < 0, Math.max(0, m));
+}
+function close(bad, m, skipped) {
+  const j = M.jobs[S.at]; S.log.push({ bad, m, ms: Date.now() - S.t0, skipped: !!skipped }); S.at++; save();
+  if (S.at >= M.jobs.length) { report(); return; }
+  ticket(bad ? { bad: true, head: skipped ? 'Job skipped' : 'Closed as a major incident', text: j.learn[0] } : { head: m ? `Closed with ${plural(m, 'mistake')}` : 'Closed with no mistakes', text: j.learn[0] }); drawStats(); scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ---------------------------------------------------------------- after it
+function report() {
+  document.body.classList.remove('playing'); clearInterval(tick); stats.hidden = true; forget(); const t = totals(), ms = S.log[S.log.length - 1].ms, mis = t.mistakes + t.incidents * PENALTY_INCIDENT, score = LB.scoreOf({ ms, hints: t.hints, mistakes: mis }), par = M.level.par * 60e3;
+  const word = t.incidents ? 'The jobs are closed, but there was a major incident' : !t.mistakes && !t.hints && score <= par ? 'A perfect shift' : score <= par ? 'A good shift, inside the target' : t.mistakes ? 'All closed: slow down and check before touching' : 'All closed: next time, beat the target';
+  const box = el('div', { class: 'lbbox' }), name = el('input', { maxlength: 24, placeholder: 'Team name', 'aria-label': 'Team name', value: LB.lastName() }), out = el('div');
+  const add = el('button', { class: 'btn main', async onclick() {
+    if (!LB.cleanName(name.value)) { name.focus(); return; } add.disabled = true;
+    try { const r = await LB.add({ scenario: 'duo' + M.level.id, title: `Control Room and Floor: ${M.level.name}`, room: S.room.path, roomName: S.room.title, name: name.value, ms, hints: t.hints, mistakes: mis });
+      form.remove(); out.replaceChildren(el('p', {}, `You’re number ${r.rank} of ${r.of} on the ${M.level.name} level.`), el('ol', { class: 'top' }, ...r.top.map(x => el('li', { class: x.id === r.entry.id ? 'me' : '' }, el('span', {}, x.name), el('b', {}, LB.fmt(x.score)))))); }
+    catch (e) { add.disabled = false; out.textContent = e.message; } } }, 'Add to the leaderboard');
+  const form = el('div', { class: 'linkrow' }, name, add); box.append(el('h3', {}, 'Leaderboard'), form, out, el('small', {}, 'Use nicknames or initials, not full names.'));
+  app.replaceChildren(el('section', { class: 'report' }, el('p', { class: 'kick' }, `Shift ${S.code}, ${M.level.name}`), el('h2', {}, word),
+    el('div', { class: 'sum' }, ...[['Time', clock(ms)], ['Hints', t.hints], ['Mistakes', t.mistakes], ['Major incidents', t.incidents], ['Score', LB.fmt(score)], ['Target', `${M.level.par}:00`]].map(([k, v]) => el('div', {}, el('small', {}, k), el('b', {}, String(v))))),
+    el('p', { class: 'note' }, 'Score is the time plus 30 seconds a hint and 60 seconds a mistake. A major incident counts as three mistakes.'),
+    el('ol', { class: 'jobs big' }, ...M.jobs.map((q, i) => { const r = S.log[i]; return el('li', { class: r.bad ? 'bad' : 'ok' }, el('span', {}, r.bad ? '✕' : '✓'), el('b', {}, q.title), el('small', {}, r.skipped ? 'Skipped' : r.bad ? 'Major incident' : r.m ? plural(r.m, 'mistake') : 'No mistakes'), el('p', {}, q.learn[0])); })),
+    el('p', { class: 'note' }, 'The Floor’s screen lists what each mistake was. Talk it through before you swap.'), box,
+    el('div', { class: 'acts' }, el('button', { class: 'btn main', onclick() { S.code = newCode(S.level); setup(); scrollTo(0, 0); } }, 'Swap places and play again'))));
+  scrollTo(0, 0);
+}
+
+// ---------------------------------------------------------------- the reference desk
+function reference(D, R) {
+  const devs = M.devs, kind = (d) => classify(d.type)?.kind, pos = (d) => `U${d.u_bottom}${d.height_u > 1 ? '–' + d.u_top : ''}`;
+  const tabs = { reg: ['Asset register', register], net: ['Network records', network], known: ['Notices', notices], parts: ['Spare parts', parts], man: ['Manual', manual], plan: ['Room plan', plan] };
+  const nav = el('div', { class: 'tabs', role: 'tablist' }), body = el('div', { class: 'tab', role: 'tabpanel' }); D.append(nav, body); let cur = null; const pages = {};
+  function show(k, arg) { cur = k; for (const b of nav.children) b.setAttribute('aria-selected', String(b.dataset.k === k)); const p = pages[k] ??= tabs[k][1](); body.replaceChildren(p); p.refresh?.(arg); }
+  for (const k in tabs) nav.append(el('button', { role: 'tab', 'data-k': k, onclick: () => show(k) }, tabs[k][0], k === 'known' && M.known.length ? el('i', {}, String(M.known.length)) : ''));
+
+  function register() {
+    const q = el('input', { type: 'search', class: 'find', placeholder: 'Search by name, service tag, type or rack', 'aria-label': 'Search the asset register' }), tb = el('tbody'), n = el('p', { class: 'note' });
+    const draw = () => { const w = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean), list = devs.filter(d => { const s = `${d.hostname || ''} ${d.serviceTag} ${d.type} ${d.rack} u${d.u_bottom}`.toLowerCase(); return w.every(x => s.includes(x)); }).sort((a, b) => a.rack.localeCompare(b.rack) || b.u_bottom - a.u_bottom);
+      tb.replaceChildren(...list.map(d => el('tr', {}, el('td', { class: 'nm' }, d.hostname || '–'), el('td', { class: 'mono' }, /server/i.test(d.type) ? d.serviceTag : '–'), el('td', { class: 'hide-s' }, d.type), el('td', {}, d.rack), el('td', {}, pos(d))))); n.textContent = `${list.length} of ${devs.length} devices`; };
+    q.oninput = draw; draw();
+    return el('div', {}, q, el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...[['Name'], ['Service tag'], ['Type', 'hide-s'], ['Rack'], ['Position']].map(([t, c]) => el('th', { class: c }, t)))), tb)), n);
+  }
+
+  function network() {
+    const wired = devs.filter(d => portCount(d) && kind(d) !== 'server').sort((a, b) => a.hostname.localeCompare(b.hostname)), q = el('input', { type: 'search', class: 'find', placeholder: 'Search for a server, switch or patch panel', 'aria-label': 'Search the network records' }), out = el('div');
+    const page = el('div', {}, q, out); let rec = null;
+    const name = (e) => { const d = M.byId.get(e.id); return `${d.hostname}, ${portName(d, e.port)}`; };
+    function face(d) {                                              // the front of a switch or patch panel, as the records have it
+      const N = portCount(d), rows = kind(d) === 'switch' ? 2 : 1, cols = N / rows, g = el('div', { class: 'face', style: `--c:${cols}` }), say = el('p', { class: 'say' }, 'Filled ports should have a lead in them. The rest should be empty.');
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const p = rows === 2 ? c * 2 + 1 + r : c + 1, l = rec.net.at(d.id, p), note = rec.notes[`${d.id}:${p}`];
+        g.append(el('button', { class: (l ? 'on' : '') + (note ? ' nt' : ''), title: `Port ${p}`, onclick() { say.textContent = `Port ${p}: ${l ? 'goes to ' + name(l.lead.ends[1 - l.i]) : 'nothing recorded'}${note ? '. ' + note : ''}.`; } }, String(p)));
+      }
+      const rowsT = []; for (let p = 1; p <= N; p++) { const l = rec.net.at(d.id, p), note = rec.notes[`${d.id}:${p}`]; if (l || note) rowsT.push(el('tr', {}, el('td', {}, `Port ${p}`), el('td', {}, l ? name(l.lead.ends[1 - l.i]) : '–'), el('td', { class: 'muted' }, note || ''))); }
+      return el('div', { class: 'dev' }, el('h3', {}, d.hostname, el('small', {}, `${d.type}, rack ${d.rack}, ${pos(d)}`)), el('div', { class: 'scroll' }, g), say, el('details', {}, el('summary', {}, `List of ports in use (${rowsT.length})`), el('table', {}, el('tbody', {}, ...rowsT))));
+    }
+    const draw = () => {
+      rec = M.records(S.at); const w = q.value.trim().toLowerCase(); out.replaceChildren();
+      if (!w) { out.append(el('p', { class: 'note' }, 'Type a name, or open a switch or patch panel:'), el('div', { class: 'chips' }, ...wired.map(d => el('button', { class: 'chip', onclick() { q.value = d.hostname; draw(); } }, d.hostname)))); return; }
+      const hit = devs.filter(d => d.hostname && portCount(d) && `${d.hostname} ${d.serviceTag} ${d.rack}`.toLowerCase().includes(w)); if (!hit.length) { out.append(el('p', { class: 'note' }, 'Nothing with that name has a network connection.')); return; }
+      if (hit.length > 14) { out.append(el('p', { class: 'note' }, `${hit.length} matches. Keep typing, or choose one:`), el('div', { class: 'chips' }, ...hit.map(d => el('button', { class: 'chip', onclick() { q.value = d.hostname; draw(); } }, d.hostname)))); return; }
+      for (const d of hit) {
+        if (kind(d) !== 'server') { out.append(face(d)); continue; }
+        const ls = rec.net.ofDevice(d.id).flatMap(l => l.ends.map((e, i) => e.id === d.id ? [e, l.ends[1 - i]] : null).filter(Boolean));
+        out.append(el('div', { class: 'dev' }, el('h3', {}, d.hostname, el('small', {}, `${d.type}, rack ${d.rack}, ${pos(d)}`)), ls.length ? el('table', {}, el('tbody', {}, ...ls.map(([a, b]) => el('tr', {}, el('td', {}, `Network port ${a.port}`), el('td', {}, name(b)), el('td', {}, el('button', { class: 'linkish', onclick() { q.value = M.byId.get(b.id).hostname; draw(); } }, 'Open')))))) : el('p', { class: 'note' }, 'No network connection recorded.')));
+      }
+    };
+    q.oninput = draw; page.refresh = (d) => { if (d) q.value = d; draw(); }; return page;
+  }
+
+  function notices() {
+    return el('div', {}, el('p', { class: 'lead' }, M.known.length ? 'These faults are already being dealt with. Their lights are on in the room, but nobody may touch them.' : 'No notices today: any alarm in the room is yours.'),
+      ...M.known.map(k => { const d = M.byId.get(k.id); return el('div', { class: 'notice' }, el('b', {}, k.host), el('span', {}, `Rack ${d.rack}, ${pos(d)}`), el('p', {}, k.text)); }));
+  }
+
+  function parts() {
+    return el('div', {}, el('p', { class: 'lead' }, 'The Floor is offered several spares. The right one depends on what they can see, so ask before you answer.'),
+      el('div', { class: 'partgrid' }, ...Object.values(M.spares).map(p => el('section', {}, el('h3', {}, p.title), el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, p.by), el('th', {}, 'Part'))), el('tbody', {}, ...p.rows.map(([a, b]) => el('tr', {}, el('td', {}, a), el('td', { class: 'mono' }, b)))))))));
+  }
+
+  function manual() {
+    const sec = (t, ...c) => el('details', {}, el('summary', {}, t), ...c), steps = (...s) => el('ol', {}, ...s.map(x => el('li', {}, x))), p = (t) => el('p', {}, t), stop = (t) => el('p', { class: 'stop' }, t);
+    const banks = el('table', { class: 'banks' }, el('thead', {}, el('tr', {}, ...['Bank', 'Slot', 'Bank', 'Slot'].map(t => el('th', {}, t)))), el('tbody', {}, ...Array.from({ length: 12 }, (_, i) => el('tr', {}, el('td', {}, String(i)), el('td', { class: 'mono' }, 'DIMM ' + bankSlot(i)), el('td', {}, String(i + 12)), el('td', { class: 'mono' }, 'DIMM ' + bankSlot(i + 12))))));
+    return el('div', { class: 'manual' },
+      sec('Talking to the Floor', p('Give the rack first, then the position, then the name: “Rack B4, U32, the label should say atu-db04.” U1 is at the bottom of the rack.'), p('Ask the Floor to read the label back before they touch anything. If the name is wrong, stop.'), p('Nameplates A1 to B5 are at the top of each rack, front and back.')),
+      sec('Disks', p('A disk can be changed while the server is running. Do not switch it off.'), steps('Put the server on the workbench.', 'Take off the front bezel.', 'Find the one disk with an amber light, and pull it.', 'Choose the spare, and push it into the same bay.', 'Bezel back on, then return the server to its rack.'), p('1U servers have one row of four disks. 2U servers have three rows of four.'), stop('Never have two disks out. Pulling a healthy disk while one has failed loses all the data: a major incident.')),
+      sec('Power supplies', p('Each server has two at the back, and can run on one. Do not switch it off.'), steps('Find the amber light from the hot aisle, between the two rows.', 'There are no names at the back. Take the rack and U position, and look them up.', 'Put the server on the workbench and turn it around.', 'Pull the supply with the amber light, and fit the spare.', 'Return the server to its rack.'), stop('Pull the working supply and the server goes off: a major incident.')),
+      sec('Fans', p('A fan can be changed while the server is running.'), steps('Put the server on the workbench and take off the top cover.', 'Find the fan that is not turning. Its light is amber.', 'Lift it out and fit the spare.', 'Cover back on, then return the server to its rack.'), p('Take out only that fan. The others are cooling the server.')),
+      sec('Memory', p('Only with an approved change, and only with the server switched off.'), steps('Press the power button, on the right of the front panel.', 'Put the server on the workbench. Top cover off, then the black air shroud.', 'Reseat the one module named by its slot.', 'Air shroud back, cover back, server back in its rack.', 'Press the power button again.'), p('Error logs count in banks. The board is marked with slots. A slots belong to CPU 1 on the left, B slots to CPU 2 on the right.'), banks, stop('Touching memory with the server running is a major incident.')),
+      sec('UPS batteries', p('The equipment keeps running on mains power while you work.'), steps('Check the name on the front, and check the notices.', 'Put the UPS on the workbench and take off the front bezel.', 'Pull out battery 1, on the left.', 'Choose the spare and fit it.', 'Bezel back on, then return the UPS to its rack.')),
+      sec('Patch leads', p('Ports are numbered from left to right. On a switch, odd numbers are on the top row and even numbers below.'), steps('Tap the free port at one end: a lead is plugged in.', 'Go to the other device and tap the port for the other end.', 'A light beside the port shows the link is up.'), p('A port is free only if there is no plug in it, whatever the records say.'), stop('Never unplug a lead that is in use: somebody is relying on it.')),
+      sec('A link that is down', p('Find where the cable goes in the network records, and look at that port.'), p('A plug that sticks out, with no light beside it, has not been pushed home. One tap pushes it in. Do not unplug it.')),
+      sec('A lead nobody recorded', steps('Open the switch in the network records.', 'Ask the Floor to read out every port with a lead in it.', 'The one missing from the records is the stranger.', 'Tap it once to see where it goes. Tap it again to unplug it, then put the lead away.')),
+      sec('Major incidents', p('A job ends straight away if someone switches off a server that isn’t part of it, pulls a second disk or the only working power supply, or opens up memory in a running server. The Floor still gets a code to read out.')));
+  }
+
+  function plan() {
+    const NS = 'http://www.w3.org/2000/svg', sv = (t, a, ...c) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); e.append(...c); return e; };
+    const rk = R.racks, x0 = Math.min(...rk.map(r => r.center_x - r.width / 2)), x1 = Math.max(...rk.map(r => r.center_x + r.width / 2)), k = 640 / (x1 - x0), pick = el('div', { class: 'elev' });
+    const s = sv('svg', { viewBox: '0 0 680 330', class: 'planmap', role: 'group', 'aria-label': 'Plan of the room from above' });
+    const box = (r, y, up) => { const w = r.width * k, x = 20 + (r.center_x - r.width / 2 - x0) * k, g = sv('g', { class: 'rk', tabindex: 0, role: 'button', 'aria-label': 'Rack ' + r.id }); g.append(sv('rect', { x: x + 2, y, width: w - 4, height: 84, rx: 3 }), sv('rect', { class: 'fr', x: x + 2, y: up ? y : y + 79, width: w - 4, height: 5 }), sv('text', { x: x + w / 2, y: y + 49, 'text-anchor': 'middle' }, r.id)); g.onclick = () => { s.querySelectorAll('.rk').forEach(z => z.classList.toggle('on', z === g)); elevation(r); }; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); g.onclick(); } }; return g; };
+    const rows = [...new Set(rk.map(r => r.row))], back = rk.filter(r => r.front_normal[2] < 0), front = rk.filter(r => r.front_normal[2] > 0); void rows;
+    s.append(...back.map(r => box(r, 34, true)), ...front.map(r => box(r, 208, false)), sv('text', { x: 340, y: 22, 'text-anchor': 'middle', class: 'lb' }, 'Front of row B'), sv('text', { x: 340, y: 167, 'text-anchor': 'middle', class: 'lb' }, 'Hot aisle: the backs of both rows'), sv('text', { x: 340, y: 316, 'text-anchor': 'middle', class: 'lb' }, 'Front of row A'));
+    function elevation(r) {
+      const list = devs.filter(d => d.rack === r.id), u = 13, H = r.units * u, e = sv('svg', { viewBox: `0 0 330 ${H + 24}`, class: 'elevmap' });
+      for (let n = 1; n <= r.units; n++) { const y = 12 + (r.units - n) * u; e.append(sv('line', { x1: 34, x2: 316, y1: y + u, y2: y + u, class: 'ul' })); if (n % 5 === 0 || n === 1) e.append(sv('text', { x: 28, y: y + u - 3, 'text-anchor': 'end', class: 'un' }, String(n))); }
+      for (const d of list) { const h = d.height_u * u, y = 12 + (r.units - d.u_top) * u; e.append(sv('rect', { x: 36, y: y + 1, width: 278, height: h - 2, rx: 2, class: 'dv k-' + (kind(d) || 'x') }), sv('text', { x: 46, y: y + h / 2 + 3.5, class: 'dt' }, `${d.hostname ? d.hostname + '  ·  ' : ''}${d.type}`)); }
+      pick.replaceChildren(el('h3', {}, `Rack ${r.id}, from the front`), e);
+    }
+    pick.append(el('p', { class: 'note' }, 'Choose a rack to see what is in it, from the front.'));
+    return el('div', { class: 'planwrap' }, el('div', {}, s, el('p', { class: 'note' }, `Facing row A, the racks run ${front.slice().sort((a, b) => a.center_x - b.center_x).map(r => r.id).join(', ')} from left to right. Facing row B, they run ${back.slice().sort((a, b) => b.center_x - a.center_x).map(r => r.id).join(', ')}. The thick edge is the front.`)), pick);
+  }
+  show('reg');
+}
+setup(); window.__desk = { state: () => S, mission: () => M };
+</script>
+</body>
+</html>
