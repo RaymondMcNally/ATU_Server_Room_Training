@@ -2,3 +2,6 @@ leaderboard-data/
 __pycache__/
 
 tools/walkthroughs/stills/
+
+# addresses and logins of real systems (docs/LIVE_DATA.md)
+live-data.json

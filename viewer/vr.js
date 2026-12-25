@@ -217,6 +217,7 @@ export function initVR(ctx) {
         g.fillStyle = '#8b96a5'; g.font = '22px system-ui,sans-serif'; g.fillText(`Rack ${d.rack} · U${d.u_bottom ?? '–'}${d.height_u > 1 ? '–' + d.u_top : ''}`, 24, y + 8);
         g.fillStyle = '#e8ecf1'; g.font = '600 30px system-ui,sans-serif'; const q = game?.secret ? game.describe(o) : null; y = wrap(q ? q.title : d.hostname || d.type, 24, y + 46, PW - 48, 34, 1);
         g.fillStyle = '#b8c2cf'; g.font = '24px system-ui,sans-serif'; y = wrap(q ? q.name : d.type, 24, y + 2, PW - 48, 28, 2);
+        const reading = ctx.live?.()?.line(o); if (reading) { g.fillStyle = '#e8ecf1'; y = wrap(reading, 24, y + 4, PW - 48, 28, 1); }
         y += 10;
         if (o.userData.model) {
           const onBench = ctx.getBench() === o;
@@ -239,7 +240,10 @@ export function initVR(ctx) {
       if (li) { button(li.held ? 'Put lead away' : 'Clear trace', 24, y, 290, 56, () => { if (li.held) ctx.leads.drop(); else ctx.leads.untrace(); }); if (!li.held) button(`Leads: ${ctx.leads.mode()}`, 326, y, 290, 56, () => ctx.click('bLeads')); y += 68; }
       if (!game) {
         if (run) button(`Scenario: ${run.title}`, 24, y, PW - 48, 64, () => { page = 'scenario'; }, run.status === 'active');
-        else button('Scenarios', 24, y, PW - 48, 64, () => { page = 'list'; });
+        else {
+          const lv = ctx.live?.(); button('Scenarios', 24, y, lv ? 290 : PW - 48, 64, () => { page = 'list'; });
+          if (lv) button('Live data', 326, y, 290, 64, () => lv.turn(!lv.on()), lv.on());
+        }
         y += 78;
       }
       if (isAR) {
