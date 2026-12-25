@@ -32,6 +32,10 @@ export async function loadRoom(room) {
   return { room: r, racks: m.racks, devices: m.devices };
 }
 
+// an address another device can open. A copy running inside claude.ai can't be opened from outside, so it gives the live site's
+const SITE = 'https://raymondmcnally.github.io/ATU_Server_Room_Training/';
+export const publicURL = (path) => new URL(path, /claude|anthropic/i.test(location.hostname) ? SITE : new URL('../', location.href)).href;
+
 let lib = null;
 const loadQR = () => lib || (lib = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = () => ok(window.qrcode); s.onerror = no; document.head.append(s); }));
 export async function qrInto(box, text, scale = 4) {
