@@ -232,6 +232,7 @@ export function initScenarios(ctx) {
     hud.querySelector('[data-a=x]').onclick = () => { if (run?.status === 'active') abandon(); else { run = null; renderHud(); } };
   }
   function modalCard(html, buttons) {
+    ctx.hideToast?.();
     modal.innerHTML = `<div class="card">${html}<div class="row">${buttons.map((b, i) => `<button data-i="${i}" ${b.primary ? 'class="on"' : ''}>${esc(b.label)}</button>`).join('')}</div></div>`;
     modal.querySelectorAll('button[data-i]').forEach(btn => btn.onclick = () => { modal.style.display = 'none'; buttons[+btn.dataset.i].fn?.(); });
     modal.style.display = 'grid';
@@ -268,7 +269,7 @@ export function initScenarios(ctx) {
   }
   function finish(pass, reason) {
     run.status = pass ? 'passed' : 'failed'; run.reason = reason; run.tEnd = performance.now();
-    clearInterval(timer); renderHud(); setTimeout(showDebrief, 700);
+    clearInterval(timer); renderHud(); setTimeout(showDebrief, pass ? 1500 : 800);                 // time to see the lights change first
   }
   function showDebrief() {
     if (!run || run.status === 'active') return;

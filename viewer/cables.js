@@ -222,7 +222,7 @@ export function initCables(ctx) {
     if (dirty && since > 0.06) rebuild();
     drawHand();
     camera.getWorldPosition(cam);
-    for (const l of labels) if (l.s.visible) { const k = Math.max(0.055, cam.distanceTo(l.s.position) * 0.115); l.s.scale.set(k, k * 144 / 512, 1); }
+    for (const l of labels) if (l.s.visible) { const k = Math.max(0.03, cam.distanceTo(l.s.position) * 0.115); l.s.scale.set(k, k * 144 / 512, 1); }
     pulses.forEach((m, i) => {
       m.visible = !!hotLine; if (!hotLine) return;
       let s = ((time * 0.7 / Math.max(hotLen, 1.2) + i / pulses.length) % 1) * hotLen, k = 1;

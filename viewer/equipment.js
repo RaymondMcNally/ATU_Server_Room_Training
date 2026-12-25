@@ -902,7 +902,7 @@ function portPanel(info, cfg, emit) {
   // link LEDs (switches)
   let leds = null;
   if (!cfg.patch) {
-    leds = new THREE.InstancedMesh(geo(0.003, 0.0018, 0.001), (M.portLed ??= keep(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.4 }))), n);
+    leds = new THREE.InstancedMesh(geo(0.003, 0.0018, 0.001), (M.portLed ??= keep(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }))), n);
     pos.forEach(([x, y], i) => { m4.makeTranslation(x + 0.0042, y + (i % 2 === 0 ? 0.0068 : -0.0068), 0.0035); leds.setMatrixAt(i, m4); });
     group.add(leds);
   } else {
@@ -917,12 +917,13 @@ function portPanel(info, cfg, emit) {
     group.add(box(0.003, 0.003, 0.002, ledMat(0x37d66b), 0.2, H / 2 + 0.008, 0.004));
     psuPart(b, 1, 0.16, H - 0.008, 0.18);
   }
-  const off = new THREE.Color(0x1a2a1a), on = new THREE.Color(0x30ff70), act = new THREE.Color(0xffb020);
+  // green when the link is up, flickering with traffic; dark when nothing is connected or a plug is loose (amber is kept for faults)
+  const off = new THREE.Color(0x141816), on = new THREE.Color(0x3dff7c), act = new THREE.Color(0x0f7a35);
   let t = 0;
   function tick(dt) {
     if (!leds) return;
     t += dt; if (t < 0.12) return; t = 0;
-    for (let i = 0; i < n; i++) leds.setColorAt(i, up[i] ? (Math.random() < 0.25 ? act : on) : off);
+    for (let i = 0; i < n; i++) leds.setColorAt(i, up[i] ? (Math.random() < 0.22 ? act : on) : off);
     leds.instanceColor.needsUpdate = true;
   }
   tick(1);
