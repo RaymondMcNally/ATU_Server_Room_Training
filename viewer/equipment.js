@@ -777,7 +777,7 @@ export async function loadAssets(level, infos, base = '../models/assets/') {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
   await MeshoptDecoder.ready;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), shared = {};
-  const res = await Promise.allSettled(names.map(async n => [n, await loader.loadAsync(`${base}${n}_${level}.glb`)]));
+  const res = await Promise.allSettled(names.map(async n => [n, await loader.loadAsync(`${base}${n}_${level}.glb${globalThis.BUILD ? '?v=' + globalThis.BUILD : ''}`)]));
   const failed = [], next = {};
   res.forEach((r, i) => {
     if (r.status !== 'fulfilled') { failed.push(names[i]); return; }

@@ -165,6 +165,9 @@ Other code: `viewer/equipment.js` (equipment: parts, behaviour, lights), `viewer
 (patch leads), `viewer/batch.js` (fast drawing), `viewer/scenarios.js` (scenarios),
 `viewer/vr.js` (VR and AR), `lib/three/` (three.js r180), `lib/playcanvas/` (PlayCanvas 2.25), all MIT licence.
 
+After changing anything in `viewer/` or `models/assets/`, run `python3 tools/stamp.py` before committing: it stamps the
+page's scripts and models with a version, so returning visitors don't get a new page with old cached files.
+
 ## Rebuilding after correcting the device list
 The scan itself (`scene.ply`, ~360 MB) is not stored here. With it in the working folder:
 ```

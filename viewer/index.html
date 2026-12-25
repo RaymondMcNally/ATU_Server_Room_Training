@@ -20,6 +20,7 @@
   header{position:fixed;top:0;left:0;right:0;padding:10px 14px calc(10px) 14px;padding-top:max(10px,env(safe-area-inset-top));
     display:flex;align-items:center;gap:10px;background:linear-gradient(#0d1014f0,#0d101400);pointer-events:none}
   header h1{font-size:15px;font-weight:600;margin:0;letter-spacing:.2px}
+  header{flex-wrap:wrap;justify-content:flex-end} header>div:first-child{flex:1 1 280px;min-width:0} header .grow{display:none}
   header .sub{color:var(--mute);font-size:12px}
   header>*{pointer-events:auto}
   .grow{flex:1}
@@ -57,8 +58,8 @@
   body.mixed #bModel,body.mixed #bCab,body.mixed #bIso{display:none!important}
   #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#101820f2;border:1px solid var(--acc);padding:8px 14px;border-radius:10px;display:none;font-size:13.5px;max-width:90vw;text-align:center}
   #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute)}
-  header button{white-space:nowrap} header .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(560px,34vw)}
-  @media (max-width:1000px){header{flex-wrap:wrap;gap:6px 8px} header>div:first-child{flex-basis:100%} header .grow{display:none} header .sub{display:none} header button{padding:6px 9px;font-size:13.5px}}
+  header button{white-space:nowrap} header .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:1000px){header{gap:6px 8px;justify-content:flex-start} header>div:first-child{flex-basis:100%} header .sub{display:none} header button{padding:6px 9px;font-size:13.5px}}
   @media (max-width:700px){body.leading #info dl,body.leading #info .note,body.leading #iRack{display:none}}      /* leave room to see the racks while patching */
   @media (max-width:640px){#views{max-width:100vw;right:12px} #info{bottom:64px} header .sub{display:none}}
 </style>
@@ -112,10 +113,20 @@
 addEventListener('error',e=>{const l=document.getElementById('load'); if(l) l.textContent='Could not start the viewer: '+(e.message||e.error);});
 addEventListener('unhandledrejection',e=>{const l=document.getElementById('load'); if(l) l.textContent='Could not start the viewer: '+(e.reason&&e.reason.message||e.reason);});
 </script>
+<!-- versions written by tools/stamp.py: a new page never runs with old cached scripts -->
+<script>window.BUILD='c437b4d354'</script>
 <script type="importmap">
 {"imports":{"three":"../lib/three/three.module.js",
  "three/addons/":"../lib/three/addons/",
- "playcanvas":"../lib/playcanvas/playcanvas.mjs"}}
+ "playcanvas":"../lib/playcanvas/playcanvas.mjs",
+ "./batch.js":"./batch.js?v=c437b4d354",
+ "./cables.js":"./cables.js?v=c437b4d354",
+ "./easter.js":"./easter.js?v=c437b4d354",
+ "./equipment.js":"./equipment.js?v=c437b4d354",
+ "./leaderboard.js":"./leaderboard.js?v=c437b4d354",
+ "./patching.js":"./patching.js?v=c437b4d354",
+ "./scenarios.js":"./scenarios.js?v=c437b4d354",
+ "./vr.js":"./vr.js?v=c437b4d354"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
