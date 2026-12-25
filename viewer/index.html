@@ -36,7 +36,8 @@
   #info dt{color:var(--mute)} #info dd{margin:0}
   #info .row{display:flex;gap:6px;flex-wrap:wrap}
   #info .note{margin-top:10px;font-size:11.5px;color:var(--mute)}
-  #list{position:fixed;top:max(56px,var(--hd,56px));right:12px;bottom:12px;width:min(300px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);
+  #list{position:fixed;top:calc(max(56px,var(--hd,56px)) + max(0px,min(var(--hud,0px),(var(--hudw,0px)/2 + 320px - 50vw)*999)));      /* below a scenario's or game's status bar where the two would meet */
+    right:12px;bottom:12px;width:min(300px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);
     border-radius:12px;display:none;flex-direction:column;backdrop-filter:blur(6px)}
   #list input{margin:10px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0f141a;color:var(--ink);font:inherit}
   #list .items{overflow:auto;padding:0 6px 10px}
@@ -114,27 +115,28 @@ addEventListener('error',e=>{const l=document.getElementById('load'); if(l) l.te
 addEventListener('unhandledrejection',e=>{const l=document.getElementById('load'); if(l) l.textContent='Could not start the viewer: '+(e.reason&&e.reason.message||e.reason);});
 </script>
 <!-- versions written by tools/stamp.py: a new page never runs with old cached scripts -->
-<script>window.BUILD='10dafc8e7a'</script>
+<script>window.BUILD='d83954a08a'</script>
 <script type="importmap">
 {"imports":{"three":"../lib/three/three.module.js",
  "three/addons/":"../lib/three/addons/",
  "playcanvas":"../lib/playcanvas/playcanvas.mjs",
- "./batch.js":"./batch.js?v=10dafc8e7a",
- "./cables.js":"./cables.js?v=10dafc8e7a",
- "./duo.js":"./duo.js?v=10dafc8e7a",
- "./easter.js":"./easter.js?v=10dafc8e7a",
- "./equipment.js":"./equipment.js?v=10dafc8e7a",
- "./floor.js":"./floor.js?v=10dafc8e7a",
- "./gameui.js":"./gameui.js?v=10dafc8e7a",
- "./jobs.js":"./jobs.js?v=10dafc8e7a",
- "./kinds.js":"./kinds.js?v=10dafc8e7a",
- "./leaderboard.js":"./leaderboard.js?v=10dafc8e7a",
- "./net.js":"./net.js?v=10dafc8e7a",
- "./patching.js":"./patching.js?v=10dafc8e7a",
- "./scenarios.js":"./scenarios.js?v=10dafc8e7a",
- "./signs.js":"./signs.js?v=10dafc8e7a",
- "./vr.js":"./vr.js?v=10dafc8e7a",
- "../games/common.js":"../games/common.js?v=10dafc8e7a"}}
+ "./batch.js":"./batch.js?v=d83954a08a",
+ "./cables.js":"./cables.js?v=d83954a08a",
+ "./duo.js":"./duo.js?v=d83954a08a",
+ "./easter.js":"./easter.js?v=d83954a08a",
+ "./equipment.js":"./equipment.js?v=d83954a08a",
+ "./floor.js":"./floor.js?v=d83954a08a",
+ "./gameui.js":"./gameui.js?v=d83954a08a",
+ "./jobs.js":"./jobs.js?v=d83954a08a",
+ "./kinds.js":"./kinds.js?v=d83954a08a",
+ "./leaderboard.js":"./leaderboard.js?v=d83954a08a",
+ "./net.js":"./net.js?v=d83954a08a",
+ "./oncall.js":"./oncall.js?v=d83954a08a",
+ "./patching.js":"./patching.js?v=d83954a08a",
+ "./scenarios.js":"./scenarios.js?v=d83954a08a",
+ "./signs.js":"./signs.js?v=d83954a08a",
+ "./vr.js":"./vr.js?v=d83954a08a",
+ "../games/common.js":"../games/common.js?v=d83954a08a"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -261,8 +263,8 @@ function setOutline(o){
   outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(d.size[0]+0.012,d.size[1]+0.008,d.size[2]+0.012)),new THREE.LineBasicMaterial({color:0x3d8bff}));
   outline.userData.dev=o; scene.add(outline);
 }
-const toastEl=document.getElementById('toast'); let toastT=0;
-function toast(m){ vr?.notify(m); toastEl.textContent=m; toastEl.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>toastEl.style.display='none',2800); }
+const toastEl=document.getElementById('toast'); let toastT=0, said=false;
+function toast(m){ said=true; vr?.notify(m); toastEl.textContent=m; toastEl.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>toastEl.style.display='none',2800); }
 let scen=null, vr=null, arSaved=null;
 let leads=null, game=null;                       // game: Control Room and Floor, On Call or Sabotage (?game=…)
 function taskEvent(o,e,arg){ scen?.onEvent(o,e,arg); game?.onEvent(o?.name??null,e,arg); updHands(); }
@@ -503,7 +505,8 @@ function pickPartRay(ray){ if(!modelsOn||viewMode==='scan') return null;
   const under=!bench&&leads?.held()?pickDeviceRay(ray)?.object:null, tgt=bench||(under?.userData.model?.model.ports?under:sel); const m=active(tgt); if(!m) return null;
   for(const h of ray.intersectObject(m.group,true)){ if(!visChain(h.object)) continue; const p=partOf(h.object)||null; if(p&&p.userData.part.kind==='ports'&&h.instanceId==null) continue;
     lastHit=h; lastTgt=tgt; if(p&&!bench&&!['ports','power'].includes(p.userData.part.kind)) return null; return p; } return null; }
-function clickPart(p,hit){ const g=game?.gate?.(); if(g) return g; const o=lastTgt; if(o&&o!==sel) select(o); return active(o).click(p,hit); }
+function clickPart(p,hit){ const g=game?.gate?.(); if(g) return g; const o=lastTgt; if(o&&o!==sel) select(o);
+  said=false; const m=active(o).click(p,hit); return said?null:m; }                 // a mistake or a closed ticket matters more than what the part says
 const portHit=p=>p&&p.userData.part.kind==='ports'&&lastHit?.instanceId!=null?{id:lastTgt.name,port:lastHit.instanceId+1}:null;
 function pick(ev){ setPtr(ev); ray.setFromCamera(ptr,camera); return pickDeviceRay(ray)?.object||null; }
 function pickDeviceRay(ray){ return ray.intersectObjects(devices.filter(o=>o.visible),false)[0]||null; }
@@ -578,11 +581,14 @@ function setRoom(faults,patch){
     if(JSON.stringify(d.faults||null)!==JSON.stringify(f)||d.power===false||d.healed||d.freePorts?.length){ d.faults=f; d.power=true; d.healed=false; d.freePorts=[]; rebuild(o); } }
   leads.touch();
 }
-const GAMES={floor:['./floor.js','initFloor']}, GAME=GAMES[QS.get('game')];
+const GAMES={floor:['./floor.js','initFloor'],oncall:['./oncall.js','initOnCall']}, GAME=GAMES[QS.get('game')];
 if(GAME){
   document.body.classList.add('game'); const ui=createGameUI({changed:()=>vr?.refresh?.()});
   const mod=await import(GAME[0]);
-  game=mod[GAME[1]]({ui,infos:INFOS,byId,room:{path:ROOM_PATH,name:room.name},modelled,net,leads,egg,toast,rebuild,setRoom,select,focus:id=>select(devices.find(x=>x.name===id),true),view:v=>goView(...V[v]),listChanged:()=>renderList(document.getElementById('q').value)});
+  game=mod[GAME[1]]({ui,infos:INFOS,byId,room:{path:ROOM_PATH,name:room.name},modelled,net,leads,egg,toast,rebuild,setRoom,select,benched:()=>bench?.name||null,
+    fault:(id,f)=>{ const o=devices.find(x=>x.name===id); o.userData.info.faults={...f}; if(bench!==o) rebuild(o); },
+    mend:id=>{ const o=devices.find(x=>x.name===id), d=o.userData.info; if(bench===o){ d.healed=true; return; } d.healed=false; d.faults=null; rebuild(o); },
+    focus:id=>select(devices.find(x=>x.name===id),true),view:v=>goView(...V[v]),listChanged:()=>renderList(document.getElementById('q').value)});
   game.ui=ui;
 }
 if(location.hash==='#scenarios') scen.toggle();
@@ -622,7 +628,7 @@ window.__api={vr:()=>vr, game:()=>game, renderer, camera, controls,
     out.push({id:o.name,min:b.min.toArray(),max:b.max.toArray(),n:o.userData.info.front_normal}); } return out; },
   bench:id=>{select(devices.find(x=>x.name===id));toBench(sel);},
  partPos:name=>{const m=active(bench||sel), p=m.parts.find(q=>q.name===name); return p?p.userData.part.home.toArray().map(v=>+v.toFixed(3)):null;},
- part:(name,inst)=>{const m=active(bench||sel);const p=m.parts.find(q=>q.name===name);const r=m.click(p,inst!=null?{instanceId:inst}:null);toast(r);return r;},
+ part:(name,inst)=>{const m=active(bench||sel);const p=m.parts.find(q=>q.name===name);said=false;const r=m.click(p,inst!=null?{instanceId:inst}:null);if(!said)toast(r);return r;},
  batch:()=>batch, leads:()=>leads, net:()=>net, stats:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries}), iso:()=>document.getElementById('bIso').click(),
  scen:()=>scen, info:id=>{const d=devices.find(x=>x.name===id).userData.info; return {faults:d.faults,freePorts:d.freePorts,hostname:d.hostname,type:d.type,power:d.power};}, rebuild:id=>rebuild(devices.find(x=>x.name===id)),
  turn:()=>document.getElementById('bTurn').click(),

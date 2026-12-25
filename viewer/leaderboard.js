@@ -8,8 +8,11 @@
 // Only completed runs are added, and only under a name the student types (a nickname or initials).
 
 export const PENALTY = { hint: 30000, mistake: 60000 };            // ms added per hint / per mistake
-export const scoreOf = e => e.ms + e.hints * PENALTY.hint + e.mistakes * PENALTY.mistake;
+// most boards: the fastest wins. On Call sends `pct`, its uptime in hundredths of a percent: the highest wins
+export const scoreOf = e => e.pct != null ? (10000 - e.pct) * 1000 : e.ms + e.hints * PENALTY.hint + e.mistakes * PENALTY.mistake;
 export const fmt = ms => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+export const show = e => e.pct != null ? (Math.floor(e.pct / 10) / 10).toFixed(1) + '%' : fmt(e.score ?? scoreOf(e));       // a score as people read it
 
 const KEY = 'srooms-leaderboard-v1', PING = 'srooms-leaderboard-ping', NAME = 'srooms-leaderboard-name';
 const API = new URL('../api/leaderboard', import.meta.url).href;   // beside the site root

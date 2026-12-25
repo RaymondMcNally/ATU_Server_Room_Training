@@ -57,7 +57,7 @@ const JOBS = {
       asks: { drive_out_faulty: { q: 'Four spare disks are on the trolley. Which one does Control want?', kind: 'disk', part } },
       judge: (id, e) => id === d.id && e === 'power_off' ? 'Shut the server down: disks can be swapped while it runs' : null,
       hints: ['Search the asset register for the service tag. It gives you the name, the rack and the U position.', `It is ${d.hostname}, in ${place(d)}. Ask the Floor to read the name label back to you before touching anything.`, `On the bench with the bezel off, one drive has an amber light. Ask which part of the front it is in: that decides the spare (${part} if it is in the ${where}).`],
-      learn: ['Pull only the disk with the amber light. While one disk is missing, removing a second one loses all the data.'],
+      facts: { d, bay }, learn: ['Pull only the disk with the amber light. While one disk is missing, removing a second one loses all the data.'],
     };
   },
   psu(c) {
@@ -74,7 +74,7 @@ const JOBS = {
       asks: { psu_out_faulty: { q: 'Which spare power supply does Control want?', kind: 'psu', part } },
       judge: (id, e) => id === d.id && e === 'power_off' ? 'Shut the server down: a power supply can be swapped while it runs' : null,
       hints: ['Power supplies are at the back, in the hot aisle. Ask for the rack and U position of every amber light there: there are no name labels at the back.', c.level > 1 ? `Look each position up in the asset register, then check the notices: one of the alarms in ${rack} is already known.` : 'Look the position up in the asset register to get the name.', `It is ${d.hostname}, in ${place(d)}. On the bench, turn it around and pull the supply with the amber light. The spare is ${part}.`],
-      learn: ['Two power supplies share the load, so one can be changed with the server running. Pull the wrong one and the server goes off.'],
+      facts: { d, i }, learn: ['Two power supplies share the load, so one can be changed with the server running. Pull the wrong one and the server goes off.'],
     };
   },
   fan(c) {
@@ -89,18 +89,18 @@ const JOBS = {
       asks: { fan_out_faulty: { q: 'Which spare fan does Control want?', kind: 'fan', part } },
       judge: (id, e) => id === d.id && e === 'power_off' ? 'Shut the server down: fans can be swapped while it runs' : null,
       hints: [`Their names all start with atu-${role}. Search the asset register for that, then send the Floor to each one to look for an amber strip.`, `It is ${d.hostname}, in ${place(d)}.`, `On the bench, take the top cover off. The failed fan has an amber light and is not turning. The spare is ${part}. The cover goes back on afterwards.`],
-      learn: ['Take out only the fan that has stopped. The others are working harder to cover for it.'],
+      facts: { d, i }, learn: ['Take out only the fan that has stopped. The others are working harder to cover for it.'],
     };
   },
   memory(c) {
-    const d = c.server(); if (!d) return null; const bank = c.n(24), slot = 'DIMM ' + bankSlot(bank);
+    const d = c.server(); if (!d) return null; const bank = c.n(24), slot = 'DIMM ' + bankSlot(bank), change = `CHG-${1000 + c.n(9000)}`;
     return {
       title: 'Memory errors', priority: 'P3', from: 'System log', targets: [d.id], faults: [[d.id, { dimm: slot }]],
-      ticket: [`${d.hostname} is logging memory errors in bank ${bank}.`, `Change CHG-${1000 + c.n(9000)} is approved: this server may be shut down for the job.`, 'Reseat that memory module, put everything back, and power the server on again.'],
+      ticket: [`${d.hostname} is logging memory errors in bank ${bank}.`, `Change ${change} is approved: this server may be shut down for the job.`, 'Reseat that memory module, put everything back, and power the server on again.'],
       stages: [[{ id: d.id, ev: 'power_off' }], [{ id: d.id, ev: 'shroud_off' }], [{ id: d.id, ev: 'dimm', arg: slot }], [{ id: d.id, ev: 'shroud_on' }], [{ id: d.id, ev: 'lid_closed' }, { id: d.id, ev: 'return_rack' }], [{ id: d.id, ev: 'power_on' }]],
       asks: {}, judge: (id, e, a) => id === d.id && e === 'dimm' && a !== slot ? `Reseated ${a}, which is not the one with the errors` : null,
       hints: ['The log gives a bank number, but the board uses slot names. The manual has a table to convert one to the other.', `${d.hostname} is in ${place(d)}. It has to be powered off with its front button before it is opened.`, `Bank ${bank} is slot ${slot}: beside CPU ${slot[5] === 'A' ? '1, on the left' : '2, on the right'}. Order: power off, bench, top cover, air shroud, module, shroud, cover, back in the rack, power on.`],
-      learn: ['Memory can only be touched with the server off, and only with an approved change.'],
+      facts: { d, slot, change }, learn: ['Memory can only be touched with the server off, and only with an approved change.'],
     };
   },
   ups(c) {
@@ -112,7 +112,7 @@ const JOBS = {
       stages: [[{ id: d.id, ev: 'battery_out_faulty' }], [{ id: d.id, ev: 'battery_replaced' }], [{ id: d.id, ev: 'bezel_on' }, { id: d.id, ev: 'return_rack' }]],
       asks: { battery_out_faulty: { q: 'Which spare battery does Control want?', kind: 'battery', part } }, judge: () => null,
       hints: ['The UPS units are at the bottom of the racks. Ask the Floor to read the name and the display of any that show an alarm.', c.level > 1 ? 'Check each name against the notices before anyone opens it.' : 'The name is on a label on the front.', `It is ${d.hostname}, in ${place(d)}. The spare depends on what the front looks like: this one needs ${part}.`],
-      learn: ['UPS batteries can be changed with the load running, because it is on mains power while you work.'],
+      facts: { d }, learn: ['UPS batteries can be changed with the load running, because it is on mains power while you work.'],
     };
   },
   patch(c) {
@@ -131,7 +131,7 @@ const JOBS = {
       stages: [[{ id: pp.id, ev: 'plug', arg: p }, { id: sw.id, ev: 'plug', arg: q }], [{ id: sw.id, ev: 'link', arg: key }]], asks: {},
       judge: (id, e, a) => e === 'unplug' ? 'Unplugged a lead that was in use' : e === 'plug' && !((id === pp.id && a === p) || (id === sw.id && a === q)) ? `Used the wrong port (port ${a})` : null,
       hints: [`${pp.hostname} is in ${place(pp)}; ${sw.hostname} is in ${place(sw)}. Their labels are on the left ear, reading upwards.`, `Ask the Floor to check ports ${list.join(', ')} on the switch, in that order, and stop at the first empty one.`, `The first free one is port ${q}. Patch panel port ${p} goes to switch port ${q}.`],
-      learn: ['Records drift. Look at the port before you trust the list, and update the record when you are done.'],
+      facts: { pp, p, sw, q, desk }, learn: ['Records drift. Look at the port before you trust the list, and update the record when you are done.'],
     };
   },
   link(c) {
@@ -145,7 +145,7 @@ const JOBS = {
       stages: [[{ id: sw.id, ev: 'reseat', arg: w.port }]], asks: {},
       judge: (id, e, a) => e === 'unplug' ? 'Unplugged a lead that was in use' : e === 'plug' ? `Plugged a lead into port ${a}, which was not needed` : null,
       hints: [`The Floor cannot see where a cable goes by looking. You can: search the network records for ${d.hostname}.`, `The records say it goes to ${sw.hostname}, port ${w.port}, in ${place(sw)}.`, `Ask if the light beside port ${w.port} is on and if the plug is sticking out. Tapping it pushes it home.`],
-      learn: ['No light on a port with a cable in it nearly always means a plug that is not pushed home.'],
+      facts: { d, sw, port: w.port }, learn: ['No light on a port with a cable in it nearly always means a plug that is not pushed home.'],
     };
   },
   rogue(c) {
@@ -161,17 +161,17 @@ const JOBS = {
       stages: [[{ id: null, ev: 'away', arg: tag }]], asks: {},
       judge: (id, e, a) => e === 'unplug' && !mine(id, a) ? 'Unplugged a lead that was in use' : e === 'plug' ? `Plugged a lead into port ${a}, which was not needed` : null,
       hints: [`${sw.hostname} is in ${place(sw)}. Open it in the network records to see the ports that should be in use.`, 'Ask the Floor to read out every port with a lead in it, left to right, one row at a time. The one you do not have is the stranger.', `It is port ${p}. Tap it once to trace it, tap again to unplug it, then put the lead away.`],
-      learn: ['Compare what is there with what is recorded before you pull anything: a lead you do not recognise may still be keeping something running.'],
+      facts: { sw, port: p, to }, learn: ['Compare what is there with what is recorded before you pull anything: a lead you do not recognise may still be keeping something running.'],
     };
   },
 };
 export const JOB_TYPES = Object.keys(JOBS);
 const NETWORK = ['patch', 'link', 'rogue'], HARDWARE = ['disk', 'psu', 'fan', 'memory', 'ups'];
 
-// ---------------------------------------------------------------- one shift
-// `infos` is the room's device list, already named (kinds.js, nameDevices); `room` its path, so rooms differ
-export function makeMission(code, infos, room) {
-  const level = levelOf(code), r = rng(hash(code + '|' + room)), n = (k) => Math.floor(r() * k), pick = (a) => a[n(a.length)];
+// ---------------------------------------------------------------- what a shift is made from
+// `infos` is the room's device list, already named (kinds.js, nameDevices)
+function world(seed, infos, level) {
+  const r = rng(hash(seed)), n = (k) => Math.floor(r() * k), pick = (a) => a[n(a.length)];
   const shuffle = (a) => { const o = [...a]; for (let i = o.length - 1; i > 0; i--) { const j = n(i + 1); [o[i], o[j]] = [o[j], o[i]]; } return o; };
   const devs = [...infos].filter(d => d.u_bottom != null).sort((a, b) => a.id.localeCompare(b.id)), byId = new Map(devs.map(d => [d.id, d])), kind = (id) => classify(byId.get(id).type)?.kind;
 
@@ -197,6 +197,13 @@ export function makeMission(code, infos, room) {
     // an alarm that is not part of the job; Control has a notice about it. Some jobs only work as a puzzle with one
     decoy(find, what, always = false) { if (level.id === 1 || (!always && level.id === 2 && r() < 0.4)) return; const d = find(c); if (!d) return; const w = what(d); decoys.push([d.id, w.f]); known.push({ id: d.id, host: d.hostname, text: w.text }); },
   };
+  return { c, r, n, pick, shuffle, devs, byId, kind, spares, net, used, known, decoys, record };
+}
+
+// ---------------------------------------------------------------- one shift for Control Room and Floor
+// `room` is the room's path, so the same code gives different shifts in different rooms
+export function makeMission(code, infos, room) {
+  const level = levelOf(code), { c, n, shuffle, devs, byId, spares, net, known, decoys, record } = world(code + '|' + room, infos, level);
 
   // choose the jobs: always some network and some hardware, each kind at most once
   const want = level.id === 1 ? [...shuffle(['patch', 'link']).slice(0, 1), ...shuffle(['disk', 'ups', 'psu']).slice(0, 2)]
@@ -223,4 +230,12 @@ export function makeMission(code, infos, room) {
     return { net: rec, notes: record.notes };
   }
   return { code, room, level, jobs, known, decoys, spares, devs, byId, records };
+}
+
+// ---------------------------------------------------------------- jobs for the other games
+// makes the jobs named in `types`, in that order, each on devices of its own; all of them may be open at once
+export function makeJobs(seed, infos, types) {
+  const w = world(seed, infos, { id: 1 }), jobs = [];
+  for (const type of types) { const j = JOBS[type](w.c); if (j) { applyOps(w.net, j.ops); jobs.push({ type, ops: [], done: [], ...j }); } }
+  return { ...w, jobs };
 }

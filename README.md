@@ -52,6 +52,15 @@ asset register, network records, notices, spare parts list, manual and room plan
 - In the headset, the code, permit, spare parts and completion code screens are on the wrist panel.
 - If a page is closed by accident: Control's page offers to carry on, and the Floor keys in the game code and the current permit.
 
+**On Call** (one player, 5 or 10 minutes; `viewer/index.html?game=oncall`). One engineer, one shift, tickets that overlap. Each
+ticket says how many people are cut off now and how many will be if it is left, so the player has to decide what to fix first.
+- **The score is uptime:** the share of the campus's user time that wasn't lost. A hint costs 0.2% and a mistake 0.1%.
+- **Three shifts:** Quiet night (4 tickets), Normal shift (7) and Bad day (10). A 4-digit shift number makes the tickets, so a
+  class can all play the same shift and compare scores.
+- Tickets that are left too long get worse. Lost data takes two minutes to restore, and nothing the player does speeds it up.
+- The report charts the people cut off through the shift, and names the choices that cost the most.
+- The tickets, users and time limits are in `viewer/oncall.js` (`SHIFTS`, `SERVICE`, `TICKETS`).
+
 ## Leaderboard
 The Scenarios page has a leaderboard of the fastest completed runs. Score = time + 30 s per hint + 60 s per
 mistake; failed runs don't count. Students add themselves under a nickname from the debrief at the end of a run.

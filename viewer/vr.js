@@ -134,7 +134,8 @@ export function initVR(ctx) {
     g.fillStyle = on ? '#3d8bff' : '#1f2630'; g.strokeStyle = '#3a4552'; g.lineWidth = 2;
     g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill(); g.stroke();
     g.fillStyle = '#e8ecf1'; g.font = '600 24px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(label, x + w / 2, y + h / 2 + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    if (g.measureText(label).width > w - 16) g.font = '600 19px system-ui,sans-serif';
+    g.fillText(label, x + w / 2, y + h / 2 + 1, w - 12); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
     buttons.push({ x, y, w, h, fn, label });
   };
   const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -156,7 +157,7 @@ export function initVR(ctx) {
       ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0'].forEach((ch, i) => button(ch, 92 + (i % 3) * 156, top + Math.floor(i / 3) * (kh + 9), 144, kh, () => ui.key(ch === '⌫' ? 'back' : ch)));
     }
     if (K.choices) { const h = Math.min(66, Math.max(44, (foot - y - 14) / K.choices.length - 8)); for (const q of K.choices) { button(q.label, 24, y, PW - 48, h, q.off ? () => {} : act(q), q.on); if (q.off) { g.fillStyle = '#121820b0'; g.fillRect(22, y - 2, PW - 44, h + 4); } y += h + 8; } }
-    if (K.list) for (const q of K.list) { if (y > foot - 40) break; g.fillStyle = q.tone === 'no' ? '#ff8a7c' : q.tone === 'ok' ? '#6fdc9a' : '#ffb020'; g.font = '600 24px system-ui,sans-serif'; g.fillText(q.mark, 28, y + 22); g.fillStyle = '#e8ecf1'; g.font = '600 21px system-ui,sans-serif'; g.fillText(q.head, 78, y + 20, PW - 104); g.fillStyle = '#9aa4b0'; g.font = '18px system-ui,sans-serif'; y = wrap(q.sub || '', 78, y + 42, PW - 104, 21, 2) + 12; }
+    if (K.list) for (const q of K.list) { if (y > foot - 40) break; g.fillStyle = q.tone === 'no' ? '#ff8a7c' : q.tone === 'ok' ? '#6fdc9a' : '#ffb020'; g.font = '600 24px system-ui,sans-serif'; g.fillText(q.mark, 28, y + 22); g.fillStyle = '#e8ecf1'; g.font = '600 21px system-ui,sans-serif'; y = wrap(q.head, 78, y + 20, PW - 104, 25, 4); g.fillStyle = '#9aa4b0'; g.font = '18px system-ui,sans-serif'; y = wrap(q.sub || '', 78, y - 3, PW - 104, 21, 2) + 6; }
     if (K.buttons?.length) row(K.buttons.map(q => ({ ...q, fn: act(q) })), PH - 78);
   }
   function draw() {
@@ -200,6 +201,12 @@ export function initVR(ctx) {
         g.fillStyle = '#0c1117'; g.beginPath(); g.roundRect(20, y - 14, PW - 40, 78, 14); g.fill(); g.strokeStyle = GV.bar.tone === 'warn' ? '#ff7a6b' : '#2E5E5B'; g.lineWidth = 2; g.stroke();
         g.fillStyle = '#ffb020'; g.font = '600 22px system-ui,sans-serif'; g.fillText(GV.bar.title, 34, y + 14); g.fillStyle = '#d7dde4'; g.font = '20px system-ui,sans-serif'; g.fillText(GV.bar.parts.filter(Boolean).join('  ·  '), 34, y + 46, PW - 68); y += 78;
         if (GV.bar.buttons?.length) { row(GV.bar.buttons, y, 56); y += 80; }
+        for (const q of (GV.side || []).slice(0, d ? 2 : 6)) {
+          g.fillStyle = q.tone === 'bad' ? '#3a1d1b' : '#141c24'; g.beginPath(); g.roundRect(24, y - 12, PW - 48, 54, 10); g.fill(); g.fillStyle = q.tone === 'bad' ? '#ff7a6b' : q.tone === 'warn' ? '#ffb020' : '#66ABA4'; g.fillRect(24, y - 6, 6, 42);
+          g.fillStyle = '#e8ecf1'; g.font = '600 21px system-ui,sans-serif'; g.fillText(q.head, 42, y + 12, 290); g.fillStyle = '#b8c2cf'; g.font = '18px system-ui,sans-serif'; g.fillText(q.sub, 42, y + 34, PW - 100);
+          buttons.push({ x: 24, y: y - 12, w: PW - 48, h: 54, fn: q.fn, label: q.head }); y += 60;
+        }
+        if (GV.side?.length) y += 6;
       }
       if (d) {
         g.fillStyle = '#8b96a5'; g.font = '22px system-ui,sans-serif'; g.fillText(`Rack ${d.rack} · U${d.u_bottom ?? '–'}${d.height_u > 1 ? '–' + d.u_top : ''}`, 24, y + 8);

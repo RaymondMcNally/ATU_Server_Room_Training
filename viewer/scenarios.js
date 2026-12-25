@@ -12,7 +12,7 @@ const CSS = `
 #scenModal .lb small{color:var(--mute);display:block;margin-top:6px;font-size:11.5px}
 #scenModal .lb ol{margin:8px 0 0;padding-left:22px} #scenModal .lb li{margin:2px 0} #scenModal .lb li.me{color:var(--teal,#66ABA4);font-weight:600}
 #scenModal .lb .sc{color:var(--mute);font-variant-numeric:tabular-nums}
-#scenBtnPanel{position:fixed;top:max(56px,var(--hd,56px));right:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:none;backdrop-filter:blur(6px)}
+#scenBtnPanel{position:fixed;top:calc(max(56px,var(--hd,56px)) + max(0px,min(var(--hud,0px),(var(--hudw,0px)/2 + 380px - 50vw)*999)));right:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:none;backdrop-filter:blur(6px)}
 #scenBtnPanel .hd{padding:12px 14px 6px;color:var(--acc2);font-weight:600;font-size:12px}
 #scenBtnPanel .sc{padding:10px 14px;border-top:1px solid var(--line)}
 #scenBtnPanel .st{font-weight:600} #scenBtnPanel .lv{color:var(--mute);font-size:12px;margin:2px 0 4px} #scenBtnPanel .sd{color:var(--mute);font-size:12.5px;margin-bottom:8px}
@@ -191,7 +191,7 @@ export function initScenarios(ctx) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const panel = document.createElement('div'); panel.id = 'scenBtnPanel'; document.body.append(panel);
   const hud = document.createElement('div'); hud.id = 'scenHud'; document.body.append(hud);
-  new ResizeObserver(() => document.documentElement.style.setProperty('--hud', hud.offsetHeight ? hud.offsetHeight + 6 + 'px' : '0px')).observe(hud);
+  new ResizeObserver(() => { const s = document.documentElement.style; s.setProperty('--hud', hud.offsetHeight ? hud.offsetHeight + 6 + 'px' : '0px'); s.setProperty('--hudw', hud.offsetWidth + 'px'); }).observe(hud);
   const modal = document.createElement('div'); modal.id = 'scenModal'; document.body.append(modal);
   let run = null, timer = 0, lastId = null;
   const lists = {

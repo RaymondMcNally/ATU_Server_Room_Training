@@ -46,6 +46,7 @@ def clean(e):
            'room': s(e.get('room'), 80), 'roomName': s(e.get('roomName'), 80), 'name': s(e.get('name'), 24),
            'ms': i(e.get('ms', 0), 1000, 6 * 3600 * 1000), 'hints': i(e.get('hints', 0), 0, 20), 'mistakes': i(e.get('mistakes', 0), 0, 50),
            'date': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+    if e.get('pct') is not None: out['pct'] = i(e['pct'], 0, 10000)          # On Call: uptime in hundredths of a percent
     if not out['name'] or not re.fullmatch(r'[a-z0-9_-]+', out['scenario']): raise ValueError('bad entry')
     return out
 

@@ -12,25 +12,26 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Inter:wght@400;450;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="games.css?v=10dafc8e7a">
+<link rel="stylesheet" href="games.css?v=d83954a08a">
 <!-- versions written by tools/stamp.py -->
 <script type="importmap">
-{"imports":{"../viewer/batch.js":"../viewer/batch.js?v=10dafc8e7a",
- "../viewer/cables.js":"../viewer/cables.js?v=10dafc8e7a",
- "../viewer/duo.js":"../viewer/duo.js?v=10dafc8e7a",
- "../viewer/easter.js":"../viewer/easter.js?v=10dafc8e7a",
- "../viewer/equipment.js":"../viewer/equipment.js?v=10dafc8e7a",
- "../viewer/floor.js":"../viewer/floor.js?v=10dafc8e7a",
- "../viewer/gameui.js":"../viewer/gameui.js?v=10dafc8e7a",
- "../viewer/jobs.js":"../viewer/jobs.js?v=10dafc8e7a",
- "../viewer/kinds.js":"../viewer/kinds.js?v=10dafc8e7a",
- "../viewer/leaderboard.js":"../viewer/leaderboard.js?v=10dafc8e7a",
- "../viewer/net.js":"../viewer/net.js?v=10dafc8e7a",
- "../viewer/patching.js":"../viewer/patching.js?v=10dafc8e7a",
- "../viewer/scenarios.js":"../viewer/scenarios.js?v=10dafc8e7a",
- "../viewer/signs.js":"../viewer/signs.js?v=10dafc8e7a",
- "../viewer/vr.js":"../viewer/vr.js?v=10dafc8e7a",
- "./common.js":"./common.js?v=10dafc8e7a"}}
+{"imports":{"../viewer/batch.js":"../viewer/batch.js?v=d83954a08a",
+ "../viewer/cables.js":"../viewer/cables.js?v=d83954a08a",
+ "../viewer/duo.js":"../viewer/duo.js?v=d83954a08a",
+ "../viewer/easter.js":"../viewer/easter.js?v=d83954a08a",
+ "../viewer/equipment.js":"../viewer/equipment.js?v=d83954a08a",
+ "../viewer/floor.js":"../viewer/floor.js?v=d83954a08a",
+ "../viewer/gameui.js":"../viewer/gameui.js?v=d83954a08a",
+ "../viewer/jobs.js":"../viewer/jobs.js?v=d83954a08a",
+ "../viewer/kinds.js":"../viewer/kinds.js?v=d83954a08a",
+ "../viewer/leaderboard.js":"../viewer/leaderboard.js?v=d83954a08a",
+ "../viewer/net.js":"../viewer/net.js?v=d83954a08a",
+ "../viewer/oncall.js":"../viewer/oncall.js?v=d83954a08a",
+ "../viewer/patching.js":"../viewer/patching.js?v=d83954a08a",
+ "../viewer/scenarios.js":"../viewer/scenarios.js?v=d83954a08a",
+ "../viewer/signs.js":"../viewer/signs.js?v=d83954a08a",
+ "../viewer/vr.js":"../viewer/vr.js?v=d83954a08a",
+ "./common.js":"./common.js?v=d83954a08a"}}
 </script>
 </head>
 <body>
@@ -63,6 +64,20 @@
         <div class="acts"><a class="btn main" href="control.html">I’m in the Control Room</a><a class="btn main" data-game="floor" href="../viewer/index.html?game=floor">I’m on the Floor</a></div>
       </div>
     </section>
+
+    <section class="g" id="oncall">
+      <div class="pic"><img src="../posters/games/oncall.jpg" alt="The server room during a shift, with four open tickets listed at the side and 40 users cut off"></div>
+      <div>
+        <h2>On Call</h2>
+        <p class="who">One player, against the clock. 5 or 10 minutes.</p>
+        <p>You’re the only engineer on shift, and the tickets overlap. Each one says how many people are cut off now, and how many will be if you leave it. You decide what to fix first.</p>
+        <ul>
+          <li>The score is uptime, such as 99.2%. The report shows who was cut off, when, and which choices cost the most.</li>
+          <li>Give a class one shift number and everyone gets the same tickets at the same times.</li>
+        </ul>
+        <div class="acts"><a class="btn main" data-game="oncall" href="../viewer/index.html?game=oncall">Start a shift</a></div>
+      </div>
+    </section>
   </main>
 
   <section class="sec" id="board" aria-labelledby="lb-title">
@@ -84,6 +99,7 @@ sel.append(...R.map((r, i) => el('option', { value: i }, `${r.title}, ${r.campus
 
 const BOARDS = [
   { id: 'duo1', name: 'Control Room: Starter' }, { id: 'duo2', name: 'Control Room: Standard' }, { id: 'duo3', name: 'Control Room: Expert' },
+  { id: 'oncall1', name: 'On Call: Quiet night' }, { id: 'oncall2', name: 'On Call: Normal shift' }, { id: 'oncall3', name: 'On Call: Bad day' },
 ];
 let cur = null;
 const day = (d) => new Date(d).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
@@ -91,8 +107,8 @@ async function draw() {
   const all = await LB.all(), n = (id) => all.filter(e => e.scenario === id).length; cur ??= (BOARDS.find(b => n(b.id)) || BOARDS[0]).id;
   $('lb-filters').replaceChildren(...BOARDS.map(b => el('button', { class: 'filter', 'aria-pressed': String(b.id === cur), onclick() { cur = b.id; draw(); } }, b.name, el('span', { class: 'count' }, String(n(b.id))))));
   const rows = (await LB.board(cur)).slice(0, 25);
-  $('lb-table').replaceChildren(rows.length ? el('table', { class: 'lb' }, el('thead', {}, el('tr', {}, ...[['#'], ['Team'], ['Score'], ['Time', 'hide-s'], ['Hints', 'hide-s'], ['Mistakes', 'hide-s'], ['Date', 'hide-s']].map(([t, c]) => el('th', { class: c }, t)))),
-    el('tbody', {}, ...rows.map((e, i) => el('tr', { class: i < 3 ? 'top3' : '' }, el('td', { class: 'r' }, String(i + 1)), el('td', { class: 'n' }, e.name), el('td', { class: 's' }, LB.fmt(e.score)), el('td', { class: 'hide-s' }, LB.fmt(e.ms)), el('td', { class: 'hide-s' }, String(e.hints)), el('td', { class: 'hide-s' }, String(e.mistakes)), el('td', { class: 'hide-s muted' }, day(e.date))))))
+  $('lb-table').replaceChildren(rows.length ? el('table', { class: 'lb' }, el('thead', {}, el('tr', {}, ...[['#'], ['Name'], [cur.startsWith('oncall') ? 'Uptime' : 'Score'], ['Time', 'hide-s'], ['Hints', 'hide-s'], ['Mistakes', 'hide-s'], ['Date', 'hide-s']].map(([t, c]) => el('th', { class: c }, t)))),
+    el('tbody', {}, ...rows.map((e, i) => el('tr', { class: i < 3 ? 'top3' : '' }, el('td', { class: 'r' }, String(i + 1)), el('td', { class: 'n' }, e.name), el('td', { class: 's' }, LB.show(e)), el('td', { class: 'hide-s' }, LB.fmt(e.ms)), el('td', { class: 'hide-s' }, String(e.hints)), el('td', { class: 'hide-s' }, String(e.mistakes)), el('td', { class: 'hide-s muted' }, day(e.date))))))
     : el('p', { class: 'note' }, 'Nobody has finished this one yet.'));
 }
 $('lb-about').textContent = (await LB.mode()) === 'shared' ? 'Shared by everyone who uses this server.' : 'Kept in this browser. Run tools/leaderboard_server.py on a lab computer to share one board across a class.';
