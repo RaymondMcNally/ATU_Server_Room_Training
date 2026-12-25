@@ -5,7 +5,9 @@
 // build(info, opts) returns a model:
 //   { group, parts, click(part, hit) -> message, update(dt), tick(dt), reset(), benchDetail }
 // For servers the rack version is a light shell; call build(info, {detail:true}) for the bench.
+// loadAssets() fetches the detailed models (models/assets) that dress these; see tools/blender.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const U = 0.04445;
 const W = 0.434, EAR = 0.2413;
@@ -177,7 +179,7 @@ function mats() {
   return MAT;
 }
 const ledCache = {};
-const ledMat = (hex) => ledCache[hex] ??= Object.assign(new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 2.2, roughness: 0.3 }), { userData: { keep: true } });
+const ledMat = (hex) => ledCache[hex] ??= Object.assign(new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 2.2, roughness: 0.3 }), { userData: { keep: true, led: true } });
 const G = {};
 const geo = (w, h, d) => G[`${w},${h},${d}`] ??= new THREE.BoxGeometry(w, h, d);
 function box(w, h, d, mat, x, y, z) { const m = new THREE.Mesh(geo(w, h, d), mat); m.position.set(x, y, z); return m; }
@@ -239,13 +241,13 @@ function tub(b, rearCutH = 0) {
   group.add(box(W, H - rearCutH, 0.0015, M.chassis, 0, rearCutH + (H - rearCutH) / 2, -D));
   if (rearCutH) group.add(box(0.25, rearCutH, 0.0015, M.chassis, 0, rearCutH / 2, -D));
 }
-function lidPart(b, label = true) {
+function lidPart(b, label = null) {
   const M = mats(), { H, D } = b;
   const lid = part('Top cover', null, { kind: 'lid', to: [ASIDE.lidX, 0.002, -D / 2] });
   lid.position.set(0, H - 0.00075, -D / 2);
   lid.add(box(W + 0.002, 0.0015, D, M.lid, 0, 0, 0));
   lid.add(box(W + 0.002, 0.012, 0.0015, M.lid, 0, -0.006, -D / 2));
-  if (label) lid.add(box(0.18, 0.0004, 0.13, mats().service || M.label, 0.08, 0.001, D / 2 - 0.3));
+  lid.add(box(0.18, 0.0004, 0.13, label || M.label, 0.08, 0.0012, D / 2 - 0.3));
   const latch = new THREE.Group(); latch.position.set(-0.11, 0.001, D / 2 - 0.09);
   latch.add(box(0.07, 0.004, 0.026, M.blue, 0, 0.002, -0.013)); lid.add(latch);
   lid.userData.part.subs = [{ obj: latch, axis: 'x', base: 0, angle: -0.9, speed: 3 }];
@@ -336,7 +338,7 @@ function serverLight(info, style, emit) {
     }
     return null;
   }
-  if (useAsset(info, style)) assetRack(b, info);
+  dressRack(b, info, { kind: 'server', style });
   return { ...b, click, tick: bl.tick, benchDetail: true };
 }
 // ---------- detail textures & materials for the bench server ----------
@@ -358,14 +360,14 @@ const hddTex = () => canvasTex('hdd', 256, 320, (g, w, h) => {
   for (let i = 0; i < 40; i++) g.fillRect(30 + i * 4.6, 176, (i * 7) % 3 + 1, 34);
   g.strokeStyle = '#9aa0a8'; g.lineWidth = 3; g.beginPath(); g.arc(w / 2, h * 0.84, 34, 0, 7); g.stroke();
 });
-const serviceTex = () => canvasTex('service', 512, 384, (g, w, h) => {
+const serviceTex = (twoU = true) => canvasTex('service' + (twoU ? '' : '1u'), 512, 384, (g, w, h) => {
   g.fillStyle = '#eef0f2'; g.fillRect(0, 0, w, h); g.fillStyle = '#0b5cad'; g.fillRect(0, 0, w, 40);
   g.fillStyle = '#fff'; g.font = '700 22px system-ui,sans-serif'; g.fillText('SYSTEM INFORMATION', 14, 28);
   g.strokeStyle = '#3a3f47'; g.lineWidth = 2; g.fillStyle = '#3a3f47'; g.font = '12px system-ui,sans-serif';
   g.strokeRect(20, 60, 300, 300);
   const lab = (x, y, ww, hh, t) => { g.strokeRect(x, y, ww, hh); g.fillText(t, x + 4, y + 14); };
-  lab(30, 70, 280, 40, 'DRIVE BACKPLANE'); lab(30, 120, 280, 30, 'FANS 1–6');
-  lab(40, 165, 100, 90, 'CPU 1'); lab(190, 165, 100, 90, 'CPU 2'); lab(30, 265, 120, 85, 'RISER 1 / PSU 1'); lab(170, 265, 130, 85, 'RISER 2 / PSU 2');
+  lab(30, 70, 280, 40, 'DRIVE BACKPLANE'); lab(30, 120, 280, 30, twoU ? 'FANS 1–6' : 'FANS 1–8');
+  lab(40, 165, 100, 90, 'CPU 1'); lab(190, 165, 100, 90, 'CPU 2'); lab(30, 265, 120, 85, twoU ? 'RISER 1 / PSU 1' : 'PSU 1'); lab(170, 265, 130, 85, twoU ? 'RISER 2 / PSU 2' : 'PSU 2');
   g.font = '600 14px system-ui,sans-serif'; g.fillText('MEMORY POPULATION', 340, 80);
   g.font = '12px system-ui,sans-serif'; ['A1 A2 A3 A4 A5 A6', 'A7 A8 A9 A10 A11 A12', 'B1 B2 B3 B4 B5 B6', 'B7 B8 B9 B10 B11 B12'].forEach((t, i) => g.fillText(t, 340, 104 + i * 18));
   g.font = '600 14px system-ui,sans-serif'; g.fillText('JUMPERS', 340, 200);
@@ -391,7 +393,7 @@ function xmats() {
   if (XM) return XM;
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const M = mats();
-  M.service = std({ map: serviceTex(), roughness: 0.8 }); M.service.userData.keep = true;
+  M.service = keep(std({ map: serviceTex(), roughness: 0.8 })); M.service1 = keep(std({ map: serviceTex(false), roughness: 0.8 }));
   XM = {
     carrier: std({ map: carrierTex(), metalness: 0.4, roughness: 0.55 }),
     hddTop: std({ map: hddTex(), metalness: 0.6, roughness: 0.4 }),
@@ -668,7 +670,7 @@ function serverDetailed(info, style, emit) {
   if (info.hostname) bezel.add(box(0.085, 0.017, 0.0006, stickerMat(info.hostname), -0.15, 0, 0.0065));
   const strip = box(0.3, 0.0028, 0.001, ledMat(0x3d9bff), 0.02, -H / 2 + 0.0085, 0.0066); bezel.add(strip);
   add(bezel);
-  lidPart(b);
+  lidPart(b, twoU ? M.service : M.service1);
 
   const on = () => info.power !== false;
   function applyPower() {
@@ -739,96 +741,147 @@ function serverDetailed(info, style, emit) {
     if (P.kind === 'infotag' && st.bezel) return 'Remove the bezel first';
     return commonClick(P, st, emit);
   }
-  if (useAsset(info, style)) assetBench(b, F);
+  dress(b, info, { kind: 'server', style });
   return { ...b, click, tick: bl.tick, benchDetail: false };
 }
 
-// ---------- modelled 2U server (Blender, tools/blender/build_server2u.py) ----------
-// The procedural builders above still make every part, with its behaviour, LEDs and labels; when the
-// asset is loaded, each part's plain boxes are swapped for the matching node of the model (same name,
-// same pivot), and the chassis for the model's static and exterior meshes. Dell-style 2U servers only.
-let ASSET = null;
-export const serverAssetLevel = () => ASSET?.level || null;
-export async function loadServerAsset(level, base = '../models/assets/') {
+// ---------- modelled equipment (Blender, tools/blender) ----------
+// The procedural builders in this file still make every part, with its behaviour, lights and labels. When a model of
+// the device is loaded, each part's plain boxes are swapped for the matching node of the model (same name, same pivot)
+// and the chassis for the model's static node. Lights, labels, displays and port sockets are marked `keep` and stay.
+// Without a model (an unusual size, or a file that failed to load) the procedural version is what you see.
+const ASSETS = {};                       // name -> { level, part, sub, clip, static, exterior, blank }
+let LEVEL = null;
+export const assetLevel = () => LEVEL;
+// which model a device uses, and which variant of it
+function assetKey(info, c = classify(info.type)) {
+  const u = info.height_u; if (!c) return null;
+  switch (c.kind) {
+    case 'server': return u <= 2 ? [`server${u}u`, c.style] : null;
+    case 'switch': return ['switch', String(c.ports)];
+    case 'patch': return u === 1 ? ['patch', ''] : null;
+    case 'ups': return ['ups', /apc/i.test(info.type) ? 'apc' : 'generic'];
+    case 'battery': return ['upspack', ''];
+    case 'enclosure': return ['enclosure', ''];
+    case 'shelf': return ['shelf', ''];
+    default:
+      if (c.style === 'lab') return u === 3 ? ['lab3u', info.u_bottom % 2 ? 'B' : 'A'] : ['lab5u', ''];
+      if (c.style === 'chassis') return ['chassis5u', ''];
+      return [`app${u}u`, ''];
+  }
+}
+const ASSET_FILES = new Set(['server1u', 'server2u', 'switch', 'patch', 'ups', 'upspack', 'enclosure', 'app1u', 'app2u', 'lab3u', 'lab5u', 'chassis5u', 'shelf']);
+// load the models a room needs, at one level of detail ('full' or 'light')
+export async function loadAssets(level, infos, base = '../models/assets/') {
+  const names = [...new Set(infos.map(i => assetKey(i)?.[0]).filter(n => ASSET_FILES.has(n)))];
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
   await MeshoptDecoder.ready;
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${base}server2u_${level}.glb`);
-  const A = { level, part: {}, sub: {}, clip: {}, static: null, exterior: null };
-  gltf.scene.updateMatrixWorld(true);
-  gltf.scene.traverse(o => {
-    const x = o.userData || {};
-    if (o.isMesh) {
-      o.castShadow = o.receiveShadow = false;
-      for (const m of [o.material].flat()) {
-        if (/^(hex|perf)_/.test(m.name)) { m.transparent = false; m.alphaTest = 0.5; m.side = THREE.DoubleSide; }
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), shared = {};
+  const res = await Promise.allSettled(names.map(async n => [n, await loader.loadAsync(`${base}${n}_${level}.glb`)]));
+  const failed = [], next = {};
+  res.forEach((r, i) => {
+    if (r.status !== 'fulfilled') { failed.push(names[i]); return; }
+    const [n, gltf] = r.value, A = { level, part: {}, sub: {}, clip: {}, static: {}, inner: null, exterior: null, blank: null, units: 0 };
+    gltf.scene.traverse(o => {
+      const x = o.userData || {};
+      if (o.isMesh) {
+        // the same material (metal, matte, grille ...) is shared by every model, which keeps the draw state changes down
+        const m = shared[o.material.name] ??= o.material; o.material = m;
+        if (/^(hex|perf)_/.test(m.name)) { m.transparent = false; m.alphaTest = 0.35; m.side = THREE.DoubleSide; }
         if (m.map) m.map.anisotropy = 8;
+        if (m.name === 'vc_metal') { m.envMapIntensity = 0.55; m.metalness = 0.7; m.roughness = 0.55; }      // sheet steel, not chrome
       }
-    }
-    if (x.role === 'part') A.part[x.part] = o;
-    else if (x.role === 'sub') A.sub[x.part + '|' + x.key] = o;
-    else if (x.role === 'clip') A.clip[x.part + '|' + x.idx] = o;
-    else if (x.role === 'static') A.static = o;
-    else if (x.role === 'exterior') A.exterior = o;
+      const v = x.variant || '';
+      if (x.role === 'part') A.part[x.part + '|' + v] = o;
+      else if (x.role === 'clip') A.clip[x.idx] = o;
+      else if (x.role === 'static') { if (x.inner) A.inner = o; else { A.static[v] = o; A.units = x.units; } }
+      else if (x.role === 'exterior') A.exterior = o;
+      else if (x.role === 'blank') A.blank = o;
+    });
+    next[n] = A;
   });
-  ASSET = A; return level;
+  if (names.length && failed.length === names.length) throw new Error('no equipment models could be loaded');
+  for (const k of Object.keys(ASSETS)) delete ASSETS[k];
+  Object.assign(ASSETS, next); LEVEL = level;
+  if (failed.length) console.warn('equipment models not loaded:', failed.join(', '));
+  return { level, failed };
 }
-const useAsset = (info, style) => !!ASSET && style === 'dell' && info.height_u === 2;
+function assetFor(info, c) {
+  const k = assetKey(info, c), A = k && ASSETS[k[0]];
+  return A && A.units === info.height_u ? { A, v: k[1] } : null;
+}
 const kept = (o) => [o.material].flat().some(m => m?.userData?.keep);
-// a copy of a model node, placed in its parent's frame (local=true) or in device coordinates
-function nodeCopy(n, local) {
-  const c = n.clone(true);
-  if (local) { c.position.set(0, 0, 0); c.quaternion.identity(); }
-  return c;
-}
-const bow = (x) => ASSET.level === 'full' ? 0.004 * Math.sin(Math.PI * Math.min(1, Math.max(0, (x + 0.17) / 0.34))) : 0;
-function assetBench(b, F) {
-  const { group, parts } = b;
-  // chassis, board and fixed components: keep only lights and labels
-  const clips = new Set(parts.flatMap(p => (p.userData.part.subs || []).filter(s => s.obj.parent === group).map(s => s.obj)));
+const keep = (m) => { m.userData.keep = true; return m; };
+function nodeCopy(n, local) { const c = n.clone(true); if (local) { c.position.set(0, 0, 0); c.quaternion.identity(); } return c; }
+function subOf(root, key) { let f = null; root.traverse(o => { if (!f && o.userData?.role === 'sub' && o.userData.key === key) f = o; }); return f; }
+// part names carry numbers ("Drive bay 7", "CPU 2 heatsink", "DIMM B3"); models store one copy without them
+const plain = (name) => name.replace(/ [AB]?\d+\b/, '');
+const partNode = (A, name, v) => A.part[name + '|' + v] || A.part[name + '|'] || A.part[plain(name) + '|' + v] || A.part[plain(name) + '|'];
+const bow = (amp, x) => amp * Math.sin(Math.PI * Math.min(1, Math.max(0, (x + 0.17) / 0.34)));
+// swap the procedural boxes of a finished model `b` for the modelled ones
+function dress(b, info, c) {
+  const hit = assetFor(info, c); if (!hit) return b;
+  const { A, v } = hit, { group, parts } = b, inner = [];
   for (const o of [...group.children]) {
     if (o.userData.part || kept(o)) continue;
-    if (!o.isMesh && !clips.has(o)) { o.children.filter(c => !kept(c)).forEach(c => o.remove(c)); if (o.children.length) continue; }
     group.remove(o);
   }
-  group.add(nodeCopy(ASSET.static, false));
+  const st = A.static[v] || A.static['']; if (st) group.add(nodeCopy(st, false));
+  if (A.inner) { const i = nodeCopy(A.inner, false); group.add(i); inner.push(i); }
+  if (A.blank && b.blanks) for (const [x, y] of b.blanks) { const e = nodeCopy(A.blank, true); e.position.set(x, y, 0); group.add(e); }
   for (const p of parts) {
-    const P = p.userData.part, n = ASSET.part[P.name];
-    if (!n) continue;
-    const subs = P.subs || [];
-    for (const c of [...p.children]) if (!kept(c)) p.remove(c);
+    const P = p.userData.part, n = partNode(A, P.name, P.variant || v); if (!n) continue;
+    for (const q of [...p.children]) if (!kept(q) && !q.userData.part) p.remove(q);
     const copy = nodeCopy(n, true); p.add(copy);
-    if (P.kind === 'bezel') for (const c of p.children) if (c !== copy) c.position.z = 0.0066 + bow(c.position.x) + 0.0004;
-    if (P.kind === 'dimm') subs.forEach((sb, i) => { const cn = ASSET.clip[P.name + '|' + i]; if (cn) { const cc = nodeCopy(cn, false); group.add(cc); sb.obj = cc; } });
-    else for (const sb of subs) {
-      const key = P.kind === 'drive' ? 'handle' : P.kind === 'lid' ? 'latch' : null, sn = key && ASSET.sub[P.name + '|' + key];
-      const so = sn && findCopy(copy, sn.name); if (so) sb.obj = so;
-    }
-    if (P.rotor) { const r = findCopy(copy, P.name + ' rotor'); if (r) { P.rotor = r; if (P.stopped) r.rotation.z = 0.3; } }
+    copy.traverse(o => { if (o.userData.inner) inner.push(o); });
+    if (P.kind === 'bezel' && c.kind === 'server') for (const q of p.children) if (q !== copy) q.position.z = 0.0066 + bow(n.userData.bow || 0, q.position.x) + 0.0004;
+    if (P.kind === 'bezel' && c.kind === 'ups') for (const q of p.children) { const g = q.geometry?.parameters; if (g && g.width === 0.07 && g.height === 0.014) q.position.set(-0.155, v === 'apc' ? -0.006 : 0, 0.0106); }     // name label on the flat part of the bezel
+    if (P.kind === 'dimm') (P.subs || []).forEach((sb, i) => { const cn = A.clip[i]; if (cn) { const cc = nodeCopy(cn, true); cc.position.copy(sb.obj.position); group.add(cc); sb.obj = cc; } });
+    else for (const sb of P.subs || []) { const so = subOf(copy, P.kind === 'drive' ? 'handle' : 'latch'); if (so) sb.obj = so; }
+    if (P.rotor) { const r = subOf(copy, 'rotor'); if (r) { P.rotor = r; if (P.stopped) r.rotation.z = 0.3; } }
+    if (P.kind === 'battery') P.body = copy;
   }
+  // insides are only drawn once the device is out on the bench
+  for (const o of inner) o.visible = false;
+  if (inner.length) b.setBench = (on) => { for (const o of inner) o.visible = on; };
+  return b;
 }
-function findCopy(root, name) { let f = null; root.traverse(o => { if (!f && o.userData?.key && o.name === name.replace(/ /g, '_')) f = o; }); return f; }
-function assetRack(b, info) {
-  const { group } = b;
+// a server in the racks: the outer shell, bezel and power button only
+function dressRack(b, info, c) {
+  const hit = assetFor(info, c); if (!hit) return b;
+  const { A, v } = hit, { group } = b, bz = partNode(A, 'Front bezel', v), amp = bz.userData.bow || 0;
   for (const o of [...group.children]) if (!o.userData.part && !kept(o)) group.remove(o);
-  for (const o of group.children) if (!o.userData.part && o.position.z > 0.015) o.position.z = 0.0205 + bow(o.position.x) + 0.0004;
-  for (const o of group.children) if (!o.userData.part && o.position.z < -b.D) o.position.z = -b.D - 0.0075;   // rear PSU lights, in front of the supplies
-  group.add(nodeCopy(ASSET.exterior, false));
-  group.add(nodeCopy(ASSET.part['Front bezel'], false));
+  for (const o of group.children) if (!o.userData.part) {
+    if (o.position.z > 0.015) o.position.z = 0.0205 + bow(amp, o.position.x) + 0.0004;
+    if (o.position.z < -b.D) o.position.z = -b.D - 0.0075;      // power supply lights, in front of the supplies
+  }
+  group.add(nodeCopy(A.exterior, false), nodeCopy(bz, false));
   const pw = b.parts.find(p => p.userData.part.kind === 'power');
-  if (pw) { for (const c of [...pw.children]) if (!kept(c)) pw.remove(c); pw.add(nodeCopy(ASSET.part['Power button'], true)); }
+  if (pw) { for (const q of [...pw.children]) if (!kept(q)) pw.remove(q); pw.add(nodeCopy(partNode(A, 'Power button', v), true)); }
+  return b;
 }
 
 // ---------------------------------------------------------------- port panels (switches, patch panels)
+// RJ45 plug with a latch, tapered boot and a short tail of cable that droops the way the drawn lead does
+let plugGeoCache = null;
+function plugGeo() {
+  if (plugGeoCache) return plugGeoCache;
+  const at = (g, x, y, z, rx = 0) => { if (rx) g.rotateX(rx); g.translate(x, y, z); return g; };
+  const boot = new THREE.CylinderGeometry(0.0034, 0.0056, 0.016, 8).rotateX(Math.PI / 2);
+  return (plugGeoCache = mergeGeometries([
+    at(new THREE.BoxGeometry(0.0108, 0.0078, 0.016), 0, 0, 0.001), at(new THREE.BoxGeometry(0.0118, 0.009, 0.006), 0, 0, 0.011), at(new THREE.BoxGeometry(0.004, 0.0012, 0.012), 0, 0.0056, 0.0085, 0.18),
+    at(boot, 0, 0, 0.021), at(new THREE.CylinderGeometry(0.0026, 0.0026, 0.014, 7).rotateX(Math.PI / 2), 0, -0.0006, 0.034),
+  ]));
+}
 function portPanel(info, cfg, emit) {
   const M = mats(), b = base(info), { H, D, group, add } = b;
-  const n = cfg.ports, rows = cfg.patch ? 1 : 2, cols = n / rows;
-  const pitch = cfg.patch ? 0.0148 : 0.0134, gap = 0.006, groupOf = cfg.patch ? 6 : 6;
+  const n = cfg.ports, rows = cfg.patch ? 1 : 2, net = info.net;
+  const pitch = cfg.patch ? 0.0148 : 0.0134, gap = 0.006, groupOf = 6;
   const x0 = cfg.patch ? -0.2 : -0.205;
   group.add(box(W, H, D, cfg.patch ? M.face : M.chassis, 0, H / 2, -D / 2));
   b.ears();
   group.add(box(W - 0.002, H - 0.002, 0.003, M.face, 0, H / 2, 0.0015));
   earSticker(group, info, H);
-  const loose = new Set((info.faults && info.faults.loose) || []);
   const pos = [];
   for (let i = 0; i < n; i++) {
     const col = cfg.patch ? i : Math.floor(i / 2), row = cfg.patch ? 0 : i % 2;
@@ -836,34 +889,33 @@ function portPanel(info, cfg, emit) {
     const y = rows === 1 ? H * 0.42 : H / 2 + (row === 0 ? 0.0072 : -0.0072);
     pos.push([x, y]);
   }
-  // clickable port holes (instanced)
-  const holes = new THREE.InstancedMesh(geo(0.0112, 0.0095, 0.004), M.port, n);
+  // clickable sockets (instanced); with the detailed model they are invisible targets over its real sockets
+  const modelled = !!assetFor(info, { kind: cfg.patch ? 'patch' : 'switch', ports: n });
+  const holes = new THREE.InstancedMesh(modelled ? geo(0.0128, 0.0135, 0.004) : geo(0.0112, 0.0095, 0.004), modelled ? (M.target ??= keep(new THREE.MeshBasicMaterial({ visible: false }))) : M.port, n);
   const m4 = new THREE.Matrix4();
   pos.forEach(([x, y], i) => { m4.makeTranslation(x, y, 0.002); holes.setMatrixAt(i, m4); });
   const portsPart = part('Ports', null, { kind: 'ports' }); portsPart.add(holes);
-  // plugs (instanced, hidden when unplugged)
-  const plugGeo = new THREE.BoxGeometry(0.0108, 0.009, 0.045); plugGeo.translate(0, 0, 0.0225);
-  const plugs = new THREE.InstancedMesh(plugGeo, M.plug, n);
-  const palette = [0x3b82f6, 0xeab308, 0x22c55e, 0xf97316, 0xe5e7eb, 0xef4444];
-  const plugged = new Array(n).fill(false);
-  let seed = info.u_bottom * 31 + info.rack.charCodeAt(1) * 7;
-  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  pos.forEach((_, i) => { plugged[i] = loose.has(i + 1) || (cfg.initialPlugged && rnd() < 0.45 && !(info.freePorts || []).includes(i + 1)); plugs.setColorAt(i, new THREE.Color(palette[Math.floor(rnd() * palette.length)])); });
-  function setPlug(i) {
-    const [x, y] = pos[i];
-    m4.makeTranslation(x, y, 0.002 + (loose.has(i + 1) ? 0.007 : 0)); if (!plugged[i]) m4.scale(new THREE.Vector3(0, 0, 0));
-    plugs.setMatrixAt(i, m4); plugs.instanceMatrix.needsUpdate = true;
+  // plugs (instanced, hidden when unplugged), read from the room's patching
+  const plugs = new THREE.InstancedMesh(plugGeo(), M.plug, n), up = new Array(n).fill(false), used = new Array(n).fill(false), colour = new THREE.Color();
+  plugs.frustumCulled = false;
+  function sync() {
+    for (let i = 0; i < n; i++) {
+      const q = net?.at(info.id, i + 1), e = q && q.lead.ends[q.i];
+      used[i] = !!q; up[i] = !!net?.up(info.id, i + 1);
+      m4.makeTranslation(pos[i][0], pos[i][1], 0.002 + (e?.loose ? 0.008 : 0)); if (!q) m4.scale(new THREE.Vector3(0, 0, 0));
+      plugs.setMatrixAt(i, m4); plugs.setColorAt(i, colour.setHex(q ? q.lead.colour : 0xffffff));
+    }
+    plugs.instanceMatrix.needsUpdate = true; plugs.instanceColor.needsUpdate = true;
   }
-  pos.forEach((_, i) => setPlug(i));
-  portsPart.add(plugs);
+  sync(); portsPart.add(plugs);
   // link LEDs (switches)
   let leds = null;
   if (!cfg.patch) {
-    leds = new THREE.InstancedMesh(geo(0.003, 0.0018, 0.001), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.4 }), n);
-    pos.forEach(([x, y], i) => { m4.makeTranslation(x + 0.0035, y + (i % 2 === 0 ? 0.0068 : -0.0068), 0.0035); leds.setMatrixAt(i, m4); });
+    leds = new THREE.InstancedMesh(geo(0.003, 0.0018, 0.001), (M.portLed ??= keep(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.4 }))), n);
+    pos.forEach(([x, y], i) => { m4.makeTranslation(x + 0.0042, y + (i % 2 === 0 ? 0.0068 : -0.0068), 0.0035); leds.setMatrixAt(i, m4); });
     group.add(leds);
   } else {
-    const strip = new THREE.MeshStandardMaterial({ map: portStripTex(n), roughness: 0.7 });
+    const strip = (M.strip ??= keep(new THREE.MeshStandardMaterial({ map: portStripTex(n), roughness: 0.7 })));
     const len = pos[n - 1][0] - pos[0][0] + pitch;
     group.add(box(len, 0.006, 0.0008, strip, (pos[0][0] + pos[n - 1][0]) / 2, H * 0.78, 0.0035));
   }
@@ -879,26 +931,26 @@ function portPanel(info, cfg, emit) {
   function tick(dt) {
     if (!leds) return;
     t += dt; if (t < 0.12) return; t = 0;
-    for (let i = 0; i < n; i++) leds.setColorAt(i, plugged[i] && !loose.has(i + 1) ? (Math.random() < 0.25 ? act : on) : off);
+    for (let i = 0; i < n; i++) leds.setColorAt(i, up[i] ? (Math.random() < 0.25 ? act : on) : off);
     leds.instanceColor.needsUpdate = true;
   }
   tick(1);
   const st = {};
   function click(p, hit) {
     const P = p.userData.part;
-    if (P.kind === 'ports' && hit && hit.instanceId != null) {
-      const i = hit.instanceId;
-      if (loose.has(i + 1)) { loose.delete(i + 1); setPlug(i); emit('reseat', i + 1); return `Port ${i + 1}: loose cable pushed home until it clicked – link up`; }
-      plugged[i] = !plugged[i]; setPlug(i);
-      emit(plugged[i] ? 'plug' : 'unplug', i + 1);
-      return `Port ${i + 1} ${plugged[i] ? 'patched' : 'unplugged'}`;
-    }
+    if (P.kind === 'ports' && hit && hit.instanceId != null) return net?.tap ? net.tap(info.id, hit.instanceId + 1, emit) : null;
     return commonClick(P, st, emit);
   }
-  return { ...b, click, tick, benchDetail: false };
+  dress(b, info, { kind: cfg.patch ? 'patch' : 'switch', ports: n });
+  return { ...b, click, tick, benchDetail: false, ports: { n, pos: (p) => pos[p - 1], up: (p) => !cfg.patch && p % 2 === 1, sync } };
 }
 
 // ---------------------------------------------------------------- UPS and battery pack
+// a replacement cartridge is a cleaner, bluer grey, so it can be told from the old one
+function freshBattery(body, M) {
+  if (body.isMesh) { body.material = M.batteryNew; return; }
+  body.traverse(o => { if (o.isMesh && o.material.name === 'vc_matte') { o.material = o.material.clone(); o.material.color.setRGB(1.5, 1.9, 2.6); } });
+}
 function ups(info, emit, isPack) {
   const M = mats(), b = base(info), { H, D, group, add } = b;
   const faulty = !!(info.faults && info.faults.battery);
@@ -923,7 +975,7 @@ function ups(info, emit, isPack) {
   bezel.add(box(0.41, H - 0.004, 0.014, bm, 0, 0, 0));
   let lcd = null;
   if (!isPack) {
-    const lm = new THREE.MeshStandardMaterial({ map: lcdTex(faulty ? ['REPLACE', 'BATTERY'] : ['ONLINE', 'LOAD 34%'], faulty), emissive: 0xffffff, emissiveIntensity: 0.25 });
+    const lm = keep(new THREE.MeshStandardMaterial({ map: lcdTex(faulty ? ['REPLACE', 'BATTERY'] : ['ONLINE', 'LOAD 34%'], faulty), emissive: 0xffffff, emissiveIntensity: 0.25 }));
     lcd = box(0.07, 0.026, 0.002, lm, 0.12, 0.004, 0.008); bezel.add(lcd);
     if (info.hostname) bezel.add(box(0.07, 0.014, 0.0006, stickerMat(info.hostname), -0.12, -0.008, 0.0075));
     bezel.add(cyl(0.004, 0.004, M.silver, 0.17, 0.008, 0.008));
@@ -945,7 +997,7 @@ function ups(info, emit, isPack) {
       if (st.bezel) return 'Remove the front bezel first';
       if (!P.target) { P.target = 1; emit(P.failed && !P.replaced ? 'battery_out_faulty' : 'battery_out'); return `${P.name} disconnected and pulled out` + (P.failed && !P.replaced ? ' (failed cartridge)' : ''); }
       if (P.failed && !P.replaced) {
-        P.replaced = true; P.body.material = M.batteryNew; P.target = 0; fixedUps = true;
+        P.replaced = true; freshBattery(P.body, M); P.target = 0; fixedUps = true;
         if (lcd) { lcd.material.map = lcdTex(['ONLINE', 'CHARGING'], false); lcd.material.needsUpdate = true; }
         emit('battery_replaced'); return 'New battery cartridge fitted – UPS self-test passed';
       }
@@ -953,6 +1005,7 @@ function ups(info, emit, isPack) {
     }
     return commonClick(P, st, emit);
   }
+  dress(b, info, { kind: isPack ? 'battery' : 'ups' });
   return { ...b, click, tick: bl.tick, benchDetail: false };
 }
 
@@ -966,11 +1019,12 @@ function enclosure(info, emit) {
   group.add(box(0.003, H, 0.52, M.chassis, W / 2, H / 2, -0.26));
   b.ears();
   const sw = 0.0485, sh = (H - 0.03) / 2;
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 8; c++) {
-    const i = r * 8 + c, blank = i >= 13;
+  const bays = (info.bays || 'BBBBBBBB/BBBBBB--').split('/'); b.blanks = [];
+  for (let r = 0, i = -1; r < 2; r++) for (let c = 0; c < 8; c++) {
+    const kind = (bays[1 - r] || '')[c] || '-', blank = kind === '-'; if (!blank) i++;
     const y = 0.012 + sh * (r + 0.5) + (r ? 0.006 : 0), x = -0.194 + sw * (c + 0.5);
-    if (blank) { group.add(box(sw - 0.002, sh - 0.004, 0.004, M.face, x, y, -0.002)); continue; }
-    const p = part(`Blade ${i + 1}`, [0, 0, 0.32], { kind: 'module' });
+    if (blank) { b.blanks.push([x, y]); group.add(box(sw - 0.002, sh - 0.004, 0.004, M.face, x, y, -0.002)); continue; }
+    const p = part(`Blade ${i + 1}`, [0, 0, 0.32], { kind: 'module', variant: kind === 'S' ? 'storage' : '' });
     p.position.set(x, y, 0);
     p.add(box(sw - 0.002, sh - 0.004, 0.004, M.grille, 0, 0, -0.002));
     p.add(box(sw - 0.006, sh - 0.008, 0.5, M.psu, 0, 0, -0.254));
@@ -983,6 +1037,7 @@ function enclosure(info, emit) {
   for (let i = 0; i < 4; i++) psuPart(b, i + 1, -0.15 + i * 0.1, 0.07);
   for (let i = 0; i < 6; i++) group.add(box(0.06, 0.06, 0.004, M.grille, -0.16 + i * 0.064, H - 0.07, -D - 0.002));
   const st = {};
+  dress(b, info, { kind: 'enclosure' });
   return { ...b, click: (p) => commonClick(p.userData.part, st, emit), tick() {}, benchDetail: false };
 }
 
@@ -1016,9 +1071,10 @@ function appliance(info, style, emit) {
   for (let i = 0; i < 3; i++) group.add(box(0.014, 0.012, 0.006, M.port, -0.1 + i * 0.02, 0.014, -D - 0.002));
   lidPart(b);
   const st = { lid: false };
+  dress(b, info, { kind: 'appliance', style });
   return { ...b, click: (p) => commonClick(p.userData.part, st, emit), tick() {}, benchDetail: false };
 }
-function lcdMatSmall(lines) { return new THREE.MeshStandardMaterial({ map: lcdTex(lines, false), emissive: 0xffffff, emissiveIntensity: 0.2 }); }
+function lcdMatSmall(lines) { return keep(new THREE.MeshStandardMaterial({ map: lcdTex(lines, false), emissive: 0xffffff, emissiveIntensity: 0.2 })); }
 
 // ---------------------------------------------------------------- shelf with small devices
 function shelf(info, emit) {
@@ -1040,6 +1096,7 @@ function shelf(info, emit) {
     add(p);
   });
   const st = {};
+  dress(b, info, { kind: 'shelf' });
   return { ...b, click: (p) => commonClick(p.userData.part, st, emit), tick() {}, benchDetail: false };
 }
 

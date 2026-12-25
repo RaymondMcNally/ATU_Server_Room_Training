@@ -191,6 +191,12 @@ export function initVR(ctx) {
         y = wrap(isAR ? 'Point and pull the trigger (or pinch) to select a device or operate a part. Walk around the room; use the buttons below to move it.'
           : 'Point and pull the trigger (or pinch) to select a device or operate a part. Point at the floor to teleport. Push the thumbstick left or right to turn.', 24, y + 10, PW - 48, 30) + 10;
       }
+      const li = ctx.leads?.vrInfo();
+      if (li && !(isAR && d)) {
+        g.fillStyle = '#0c1117'; g.beginPath(); g.roundRect(20, y, PW - 40, 150, 14); g.fill(); g.fillStyle = '#a3e635'; g.font = '600 22px system-ui,sans-serif'; g.fillText(li.title, 34, y + 30);
+        g.fillStyle = '#d7dde4'; g.font = '19px system-ui,sans-serif'; wrap(li.text, 34, y + 58, PW - 70, 23, 4); y += 160;
+      }
+      if (li) { button(li.held ? 'Put lead away' : 'Clear trace', 24, y, 290, 56, () => { if (li.held) ctx.leads.drop(); else ctx.leads.untrace(); }); if (!li.held) button(`Leads: ${ctx.leads.mode()}`, 326, y, 290, 56, () => ctx.click('bLeads')); y += 68; }
       if (run) button(`Scenario: ${run.title}`, 24, y, PW - 48, 64, () => { page = 'scenario'; }, run.status === 'active');
       else button('Scenarios', 24, y, PW - 48, 64, () => { page = 'list'; });
       y += 78;
@@ -216,7 +222,7 @@ export function initVR(ctx) {
 
   // ---- controllers / hands
   const tmpM = new THREE.Matrix4(), ray = new THREE.Raycaster();
-  ray.far = 12;
+  ray.far = 12; ray.layers.enable(1);
   const ctrls = [0, 1].map(i => {
     const c = renderer.xr.getController(i), gr = renderer.xr.getControllerGrip(i);
     dolly.add(c); dolly.add(gr);
@@ -325,8 +331,11 @@ export function initVR(ctx) {
       const p = C && realPoint(C);
       reticle.visible = !!p; if (p) reticle.position.copy(p);
     }
+    const aimC = ctx.leads?.held() ? (lastC?.src ? lastC : ctrls.find(c => c.src?.handedness === 'right') || ctrls.find(c => c.src)) : null;
     for (const C of ctrls) {
       const t = C.src ? target(C) : null;
+      // a lead in hand: its loose end follows the controller, and a free port shows the route it would take
+      if (C === aimC) { const ph = t?.kind === 'part' ? ctx.portHit(t.p) : null; ctx.leads.aim(t && t.kind !== 'floor' ? t.point : ray.ray.at(0.35, new THREE.Vector3()), ph); }
       // controller visuals stay real size when the room is scaled (tabletop): undo the dolly scale
       const s = dolly.scale.x, len = t ? ray.ray.origin.distanceTo(t.point) : 3 * s;
       C.line.scale.set(1 / s, 1 / s, len / s); C.body.scale.setScalar(1 / s); C.dot.scale.setScalar(s); C.line.material.color.setHex(t?.kind === 'floor' ? 0x5fd38a : t?.kind === 'blocked' || !t ? 0x7fb2ff : 0xffb020);
@@ -350,5 +359,5 @@ export function initVR(ctx) {
   }
   return { update, notify, presenting: () => renderer.xr.isPresenting, isAR: () => isAR, refresh: draw,
     // for testing outside a headset
-    _test: { placing: () => placing, placedAs: () => placedAs, startPlacing, markers, reticle, target: (i) => { const t = target(ctrls[i]); if (!t) return { none: true, ray: [ray.ray.origin.toArray(), ray.ray.direction.toArray()] }; return { kind: t.kind, p: t.point.toArray().map(v => +v.toFixed(2)), o: t.o?.name, ray: [ray.ray.origin.toArray(), ray.ray.direction.toArray()], hits: ray.intersectObjects(ctx.floorTargets(), true).slice(0, 4).map(h => h.object.name + '@' + h.distance.toFixed(2)) }; }, canvas: cv, dolly, camera, scene, panel, page: () => page, labels: () => buttons.map(b => b.label), setPage: (p) => { page = p; draw(); }, press: (label) => { const b = buttons.find(x => x.label === label); b?.fn(); draw(); return !!b; } } };
+    _test: { placing: () => placing, placedAs: () => placedAs, startPlacing, markers, reticle, target: (i) => { const t = target(ctrls[i]); if (!t) return { none: true, ray: [ray.ray.origin.toArray(), ray.ray.direction.toArray()] }; return { kind: t.kind, p: t.point.toArray().map(v => +v.toFixed(2)), o: t.o?.name, ray: [ray.ray.origin.toArray(), ray.ray.direction.toArray()], hits: ray.intersectObjects(ctx.floorTargets(), true).slice(0, 4).map(h => h.object.name + '@' + h.distance.toFixed(2)) }; }, canvas: cv, dolly, camera, scene, panel, page: () => page, labels: () => buttons.map(b => b.label), setPage: (p) => { page = p; draw(); }, leads: ctx.leads, press: (label) => { const b = buttons.find(x => x.label === label); b?.fn(); draw(); return !!b; } } };
 }

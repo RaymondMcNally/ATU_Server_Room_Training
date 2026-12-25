@@ -1,16 +1,25 @@
-# Modelled 2U server
+# Equipment models
 
-`build_server2u.py` builds the Dell-style 2U server used by the viewer, in Blender's Python module (`pip install bpy`):
+Every device type in the viewer, built with Blender's Python module.
 
-    python3 make_tex.py                      # draws the textures into tex/ (hex grilles, perforated metal, board, labels)
-    python3 build_server2u.py full  server2u_full.glb  tex
-    python3 build_server2u.py light server2u_light.glb tex
-    gltfpack -i server2u_full.glb  -o ../../models/assets/server2u_full.glb  -cc -kn -ke -km
-    gltfpack -i server2u_light.glb -o ../../models/assets/server2u_light.glb -cc -kn -ke -km
+    pip install bpy pillow        # Blender as a Python module (Python version must match the bpy release)
+    npm i -g gltfpack
+    ./build.sh                    # everything; ./build.sh server1u,switch gltfpack   for some of them
 
-The model is built in the viewer's own device coordinates, and every moving part is a separate node whose
-glTF extras give its exact part name (`role: part`), its pivots (`role: sub`, `key: handle|latch|rotor`;
-`role: clip` for memory clips), the fixed chassis (`role: static`) and the outer shell used in the racks
-(`role: exterior`). `viewer/equipment.js` (`loadServerAsset`, `assetBench`, `assetRack`) swaps these in for the
-plain boxes of the procedural model, so parts, lights, labels, faults and scenarios keep working unchanged.
-Textures are drawn by `make_tex.py`; nothing is copied from manufacturers' photos and there are no logos.
+| File | What it does |
+|---|---|
+| `devices.py` | One function per device: `server` (1U and 2U), `switch`, `patch`, `ups`, `upspack`, `enclosure`, `appliance`, `lab3u`, `lab5u`, `chassis5u`, `shelf` |
+| `kit.py` | Building blocks: boxes, tubes, RJ45 sockets, fan grilles, power supplies, colours, export |
+| `make_tex.py` | Draws the textures (grilles, vents, circuit board, labels, lab panels) |
+| `lab_layout.py` | Where the controls sit on the blue lab panels, shared by the printed panel and the 3D knobs |
+
+Each is made at two levels, `full` and `light`, and compressed with gltfpack into `models/assets/<name>_<level>.glb`.
+
+Models are built in the viewer's own device coordinates (metres; x across, y up, front at z = 0). Nodes carry glTF
+extras that say what they are (listed at the top of `kit.py`): a moving part and its exact name, a pivot such as a
+drive handle, the fixed chassis, the shell used in the racks, insides that are only drawn on the bench, and variants
+such as the bezel style. `viewer/equipment.js` (`loadAssets`, `dress`, `dressRack`) swaps them in for the plain boxes of
+its built-in versions, so behaviour, lights, labels, faults and scenarios don't change. Repeated parts (drives, fans,
+blades, memory) are stored once: a node called "Drive bay" serves every drive.
+
+Shapes follow the scan and the usual layout of each kind of equipment. No logos; nothing copied from photos.

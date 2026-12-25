@@ -12,12 +12,13 @@ const CSS = `
 #scenModal .lb small{color:var(--mute);display:block;margin-top:6px;font-size:11.5px}
 #scenModal .lb ol{margin:8px 0 0;padding-left:22px} #scenModal .lb li{margin:2px 0} #scenModal .lb li.me{color:var(--teal,#66ABA4);font-weight:600}
 #scenModal .lb .sc{color:var(--mute);font-variant-numeric:tabular-nums}
-#scenBtnPanel{position:fixed;top:56px;right:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:none;backdrop-filter:blur(6px)}
+#scenBtnPanel{position:fixed;top:max(56px,var(--hd,56px));right:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:none;backdrop-filter:blur(6px)}
 #scenBtnPanel .hd{padding:12px 14px 6px;color:var(--acc2);font-weight:600;font-size:12px}
 #scenBtnPanel .sc{padding:10px 14px;border-top:1px solid var(--line)}
 #scenBtnPanel .st{font-weight:600} #scenBtnPanel .lv{color:var(--mute);font-size:12px;margin:2px 0 4px} #scenBtnPanel .sd{color:var(--mute);font-size:12.5px;margin-bottom:8px}
-#scenHud{position:fixed;left:50%;transform:translateX(-50%);top:58px;background:#101820f2;border:1px solid var(--acc);border-radius:10px;padding:6px 8px 6px 12px;display:none;align-items:center;gap:10px;flex-wrap:wrap;max-width:calc(100vw - 24px);z-index:3}
+#scenHud{position:fixed;left:50%;transform:translateX(-50%);top:max(58px,var(--hd,58px));background:#101820f2;border:1px solid var(--acc);border-radius:10px;padding:6px 8px 6px 12px;display:none;align-items:center;gap:10px;flex-wrap:wrap;max-width:calc(100vw - 24px);z-index:3}
 @media (min-width:760px){#scenHud{flex-wrap:nowrap;white-space:nowrap}}
+@media (max-width:759px){#scenHud{left:12px;right:12px;transform:none;max-width:none;gap:6px 10px}#scenHud button{padding:5px 9px;font-size:13px}}
 #scenHud b{color:var(--acc2)} #scenHud .m{color:var(--mute);font-size:12.5px}
 #scenModal{position:fixed;inset:0;background:#0009;display:none;place-items:center;z-index:5}
 #scenModal .card{width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 40px);overflow:auto;background:#141a22;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
@@ -144,13 +145,14 @@ const SCENARIOS = [
       return {
         targets: [pp, sw], faults: [[pp, { free: [p] }], [sw, { free: [q] }]],
         ticket: `From: Service desk\nType: Service request SR-${2000 + Math.floor(r() * 7000)}\n\nNew staff member at desk G-1${String(p).padStart(2, '0')}.\nWall outlet G-1${String(p).padStart(2, '0')} terminates on ${pp.userData.info.hostname} port ${p}.\n\nPatch it to ${sw.userData.info.hostname} port ${q} (user VLAN).`,
-        stages: [[{ dev: pp, ev: 'plug', arg: p }, { dev: sw, ev: 'plug', arg: q }]],
+        stages: [[{ dev: pp, ev: 'plug', arg: p }, { dev: sw, ev: 'plug', arg: q }], [{ dev: sw, ev: 'link', arg: [`${pp.name}:${p}`, `${sw.name}:${q}`].sort().join('=') }]],
         hints: ['Patch panels and switches have hostname labels on their left ear. The Devices list can find them too.',
           `${pp.userData.info.hostname} is in ${loc(pp.userData.info)}; ${sw.userData.info.hostname} is in ${loc(sw.userData.info)}.`,
-          `Select each one and tap port ${p} on the patch panel and port ${q} on the switch. Ports are numbered left to right; on switches odd ports are on the top row.`],
+          `Select the patch panel and tap port ${p}: a lead is plugged in and its other end is in your hand. Then find the switch and tap port ${q}. Ports are numbered left to right; on switches odd ports are on the top row.`],
         debrief: ['Patching is done in the rack, live – but only ever touch the ports on the work order.',
           'Unplugging someone else\'s lead cuts off a working user or server.',
-          'Check the switch link light comes on after patching.'],
+          'Check the switch link light comes on after patching, and trace the lead to confirm both ends.',
+          'Pick the lead length from the route it really takes (up the side of the rack and along the top), not the straight line.'],
         judge: (o, e, a) => {
           if (e === 'unplug') return `Unplugged a live connection (${o.userData.info.hostname} port ${a})`;
           if (e === 'plug' && !((o === pp && a === p) || (o === sw && a === q))) return `Patched the wrong port (${o.userData.info.hostname || o.name} port ${a})`;
@@ -173,6 +175,7 @@ const SCENARIOS = [
           `Look closely: the cable in port ${p} is sticking out slightly. Tap it to push it home.`],
         debrief: ['A port that is down with a cable fitted is very often a lead that is not fully latched.',
           'Check the link LED before and after: no light means no physical link.',
+          'Tracing the lead shows what is on the other end, so you know who is affected.',
           'Do not unplug and re-patch other ports while investigating.'],
         judge: (o, e, a) => (e === 'unplug') ? `Unplugged a live connection (${o.userData.info.hostname || o.name} port ${a})` : (e === 'plug' ? `Patched an extra port (${o.userData.info.hostname || o.name} port ${a})` : null),
       };
@@ -188,6 +191,7 @@ export function initScenarios(ctx) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const panel = document.createElement('div'); panel.id = 'scenBtnPanel'; document.body.append(panel);
   const hud = document.createElement('div'); hud.id = 'scenHud'; document.body.append(hud);
+  new ResizeObserver(() => document.documentElement.style.setProperty('--hud', hud.offsetHeight ? hud.offsetHeight + 6 + 'px' : '0px')).observe(hud);
   const modal = document.createElement('div'); modal.id = 'scenModal'; document.body.append(modal);
   let run = null, timer = 0, lastId = null;
   const lists = {
@@ -199,6 +203,7 @@ export function initScenarios(ctx) {
   const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
   function clearFaults() {
+    ctx.prepareLeads?.([]);
     for (const o of ctx.modelled) {
       const d = o.userData.info;
       if (d.faults || d.power === false || d.freePorts?.length) { d.faults = null; d.power = true; d.freePorts = []; ctx.rebuild(o); }
@@ -246,6 +251,7 @@ export function initScenarios(ctx) {
     const sc = SCENARIOS.find(s => s.id === id); if (!sc) return; lastId = id;
     const r = rng(seed ?? (Date.now() & 0xffffffff));
     const cfg = sc.setup(r, lists);
+    ctx.prepareLeads?.(cfg.faults);
     for (const [o, f] of cfg.faults) {
       const d = o.userData.info;
       if (f.free) d.freePorts = f.free; else d.faults = f;

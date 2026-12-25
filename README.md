@@ -93,12 +93,24 @@ room setup (Space Setup); without it, points land on the floor.
 - Every identified device is an interactive 3D model (`viewer/equipment.js`): Dell-style, HPE-style and
   generic 1U/2U servers, 24/48-port switches, patch panels, UPS units and battery pack, the 10U blade
   enclosure, lab trainers, the 5U chassis, the network shelf and generic appliances.
-- The Dell 2U servers use a **modelled server** built in Blender (`models/assets/server2u_full.glb` and
-  `server2u_light.glb`, made by `tools/blender/build_server2u.py`): hex-grille bezel, drive carriers with handles,
-  finned heatsinks with heat pipes, memory modules with chips, fans with guards and blades, risers with cards,
-  power supplies with handles and inlets, rear ports. Computers load the full version (about 45k triangles on the
-  bench, 4.5k per server in the racks); headsets and phones load the light one (12k / 1.2k). The **Servers** button
-  switches between them; `?detail=full|light` forces one. Not a copy of any real product: no logos.
+- Every type is **modelled in Blender** (`models/assets/`, made by `tools/blender/`), following what the scan shows of the
+  real racks: servers with three bezel styles, switches with real port sockets, patch panels with punched-down
+  cabling, two kinds of UPS, blade enclosures with the bay layout seen in the scan, the blue lab units, and so on.
+  Computers load the full versions (about 1.8 MB for all 13), headsets and phones the light ones (1.1 MB). The **Models**
+  button switches; `?detail=full|light` forces one. They are generic: no logos, not a copy of any product.
+- Devices at rest in the racks are drawn together (`viewer/batch.js`), so the whole room is about 420 draw calls. A
+  device is drawn on its own only while it is selected, slid out or on the bench.
+- **Patch leads** (`viewer/patching.js`, `viewer/cables.js`). Every plugged port has a lead that goes somewhere: patch panel
+  to switch, or switch to a server's network port.
+  - Tap a free port: a lead is plugged in and the other end is in your hand. Tap the port for the other end, on any device.
+    With a mouse or a VR controller, the lead follows the pointer, and pointing at a free port previews the route.
+  - Tap a port in use: its whole route lights up, even behind the racks, with both ends labelled and the direction shown by
+    moving dots. The bar gives the route in words, its length and the lead to pick (0.5, 1, 2, 3, 5 m ...), and buttons to
+    go to the other end or see the whole route. Tap the port again to unplug it; Escape puts a lead away.
+  - Leads run as in the real room: along to the gap at the side of the rack, up or down it, and along the top from rack to
+    rack; between the rows they cross over the hot aisle.
+  - The **Leads** button shows those of the selected device, all of them, or none. A selected switch or patch panel also
+    lists its connections.
 - Put any device **on the bench** (it slides out and lifts onto a workbench) to work on it. Removed parts
   (bezel, top cover, air shroud, heatsinks) are set down on the bench and refitted by tapping them;
   **Turn around** shows the rear. Servers follow the real order: cover → air shroud → heatsinks/memory.
@@ -106,7 +118,6 @@ room setup (Space Setup); without it, points land on the floor.
   control panels and information tag, backplane and SAS cables, fan cage, air shroud, CPUs under heatsinks
   with heat pipes and captive screws, memory slots with ejector clips, power regulation, chipset, CMOS
   battery, PCIe risers with cards, RAID controller, network daughter card, power supplies and rear I/O.
-  Switch and patch-panel ports can be patched in the rack.
 - **Fault-finding scenarios** (Scenarios button, `viewer/scenarios.js`). Each run injects a fault into a randomly
   chosen device and hands the student a realistic ticket that names a hostname or symptom, never a rack
   position. They find the device from hostname labels, the Devices list (asset register) and fault lights,
@@ -116,7 +127,7 @@ room setup (Space Setup); without it, points land on the floor.
   - Overheating server – replace the stopped fan
   - Memory errors – shut down, open up, reseat the named DIMM, reassemble, power on
   - UPS battery alarm – find the alarming UPS and swap the cartridge
-  - New network connection – patch a desk outlet to the named switch port
+  - New network connection – run a lead from a desk outlet's patch panel port to the named switch port
   - Server lost its network – find and reseat the loose cable
   Critical errors end the run (second disk from a degraded array, pulling the only working PSU, touching
   memory/CPUs/cards while powered, powering off the wrong server). Smaller slips are recorded as mistakes.
@@ -150,7 +161,8 @@ so for headsets use the GitHub Pages site or another HTTPS server.
 | `shell_full/`, `shell/` | The same scans with the modelled devices cut out, for the Combined view |
 | `preview.sog` | A small (about 3 MB) scan for the hub's live panel and intro (SOG v2 or v3) |
 
-Other code: `viewer/equipment.js` (procedural equipment), `viewer/scenarios.js` (scenarios),
+Other code: `viewer/equipment.js` (equipment: parts, behaviour, lights), `viewer/patching.js` and `viewer/cables.js`
+(patch leads), `viewer/batch.js` (fast drawing), `viewer/scenarios.js` (scenarios),
 `viewer/vr.js` (VR and AR), `lib/three/` (three.js r180), `lib/playcanvas/` (PlayCanvas 2.25), all MIT licence.
 
 ## Rebuilding after correcting the device list

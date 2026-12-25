@@ -22,7 +22,11 @@ The shared viewer (`viewer/index.html?room=<campus>/<room>`) reads everything el
 ## 4. Identify devices
 - Fill in `devices.json` per rack: `{"u": 17, "h": 2, "type": "Dell EMC 2U server"}`.
   Types drive the 3D model (`viewer/equipment.js` → `classify`): server (Dell/HPE/generic), switch (24/48),
-  patch panel, UPS, battery, enclosure, lab equipment, shelf, chassis.
+  patch panel, UPS, battery, enclosure, lab equipment, shelf, chassis. The detailed model is picked from the type
+  and height; an unusual size falls back to a plainer built-in one.
+- An enclosure can have a `bays` entry: two rows of eight, top row first, `B` blade, `S` storage, `-` blank,
+  e.g. `"bays": "B-BB--SS/----SSSS"`.
+- Patch leads are made up from the switches, patch panels and servers in the list; nothing to add.
 - Check against the room's asset register.
 
 ## 5. Build
