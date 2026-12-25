@@ -19,7 +19,7 @@ export function initSabotage(ctx) {
   const { ui, infos, room, toast, net } = ctx, info = (id) => infos.find(d => d.id === id), name = (id) => info(id)?.hostname || 'a device';
   const X = makeMischief(infos, room.path), base = X.base;
   let phase = 'menu', plan = [], ticket = '', ray = null, match = null;     // phase: menu, set, hand, ray, fix, over
-  let t0 = 0, now = 0, timer = 0, hints = 0, hintAt = new Map(), slips = [], done = new Map(), lost = new Map(), added = null, warned = '';
+  let t0 = 0, now = 0, timer = 0, hints = 0, hintAt = new Map(), slips = [], done = new Map(), lost = new Map(), added = null, warned = '', won = false;
 
   const breaker = () => TEAM[match ? match.round : 0], fixer = () => TEAM[match ? 1 - match.round : 1];
   const left = () => BUDGET - X.cost(plan), pts = (n) => count(n, 'point');
@@ -75,8 +75,9 @@ export function initSabotage(ctx) {
   }
   const spaced = (c) => c.replace(/(\d{4})(?=\d)/g, '$1 ');
   function other() {
+    match.gave = true;                                                      // from now on the two teams are on their own devices
     const code = X.encode(plan), path = `viewer/index.html?room=${room.path}&game=sabotage&s=${code}&t=${encodeURIComponent(ticket.trim())}`;
-    ui.card({ title: 'Room code', text: ['On the other device: open Games, start Sabotage, and choose “Key in a room code”. The code holds the faults but not the ticket, so read the ticket out.'], big: spaced(code), node: () => share(path), buttons: [{ label: 'Ticket', fn: () => ui.card({ title: 'Read this out', text: [ticket], buttons: [{ label: 'Back', primary: true, fn: other }] }) }, { label: 'Swap sides', fn: swap }, { label: 'Back', fn: hand }] });
+    ui.card({ title: 'Room code', text: ['On the other device: open Games, start Sabotage, and choose “Key in a room code”. The code holds the faults but not the ticket, so read the ticket out.'], big: spaced(code), node: () => share(path), buttons: [{ label: 'Ticket', fn: () => ui.card({ title: 'Read this out', text: [ticket], buttons: [{ label: 'Back', primary: true, fn: other }] }) }, match.round === 0 ? { label: 'Key in their code', fn: () => askRoom([]) } : { label: 'New game', fn: menu }, { label: 'Back', fn: hand }] });
   }
   // the link and its QR code (on the page only): these carry the ticket as well
   function share(path) {
@@ -92,10 +93,10 @@ export function initSabotage(ctx) {
     phase = 'menu';
     ui.card({ title: 'Room code', text: [wrong ? 'That code doesn’t work. Check it with the other team and key it in again.' : got.length ? `So far: ${got.join(' ')}` : `Ask the other team for the ${X.groups * 4} digits. Both sides must have the same room open.`],
       keypad: { len: 4, label: `Digits ${got.length * 4 + 1} to ${got.length * 4 + 4}`, go: (s) => { const all = [...got, s]; if (all.length < X.groups) askRoom(all); else { const list = X.decode(all.join('')); if (list) opened(list, ''); else askRoom([], true); } return ''; } },
-      buttons: [got.length ? { label: 'Start again', fn: () => askRoom([]) } : { label: 'Back', fn: menu }] });
+      buttons: [got.length ? { label: 'Start again', fn: () => askRoom([]) } : { label: 'Back', fn: () => match?.gave ? other() : menu() }] });
   }
   function opened(list, text) {
-    phase = 'hand'; plan = list; ticket = text; ray = null; match = { round: 0, res: [], away: true }; ctx.view('over');
+    phase = 'hand'; plan = list; ticket = text; ray = null; match = { round: 0, res: [], away: true, last: !!match?.gave };          // last: this team has already broken a room ctx.view('over');
     ui.card({ title: 'The room is broken', text: [`${count(plan.length, 'fault')}, worth ${pts(X.cost(plan))}. ${text ? 'You get the ticket when you start.' : 'Ask the other team to read you the ticket.'}`, 'The clock starts when you press Start.'], buttons: [{ label: 'Start', primary: true, fn: begin }], vrNote: true });
   }
 
@@ -167,17 +168,17 @@ export function initSabotage(ctx) {
   const outages = () => slips.filter(q => q.big).length, mistakes = () => slips.length - outages(), total = () => Math.floor(now + hints * HINT + mistakes() * SLIP + outages() * OUTAGE);
   function giveUp() { ui.card({ title: 'Give up?', text: ['You will see what was done, and this repair counts as not finished.'], buttons: [{ label: 'Give up', fn: () => finish(false) }, { label: 'Keep looking', primary: true, fn: () => {} }] }); }
   function finish(ok) {
-    now = (performance.now() - t0) / 1000; phase = 'over'; clearInterval(timer); runner.clear(); if (match) match.res[match.round] = { ok, total: total() }; ui.card(null); draw();
+    now = (performance.now() - t0) / 1000; phase = 'over'; clearInterval(timer); runner.clear(); won = ok; if (match) match.res[match.round] = { ok, total: total() }; ui.card(null); draw();
     if (ok && ray) ctx.egg?.escape(12); setTimeout(result, ok ? 1500 : 200);
   }
   const did = () => plan.map(o => ({ mark: done.has(o) ? '✓' : '✕', tone: done.has(o) ? 'ok' : 'no', head: `${name(o.id)}: ${o.what}`, sub: done.has(o) ? `Put right at ${clock(done.get(o) * 1000)}. ${o.learn}` : lost.has(o) ? `Lost to an outage at ${clock(lost.get(o) * 1000)}. ${o.learn}` : o.learn }));
   function result() {
-    const ok = !!plan.length && done.size + lost.size === plan.length, t = clock(total() * 1000), sum = `${clock(now * 1000)} on the clock, ${count(hints, 'hint')}, ${count(mistakes(), 'mistake')}${outages() ? `, ${count(outages(), 'outage')}` : ''}.`;
+    const ok = won, t = clock(total() * 1000), sum = `${clock(now * 1000)} on the clock, ${count(hints, 'hint')}, ${count(mistakes(), 'mistake')}${outages() ? `, ${count(outages(), 'outage')}` : ''}.`;
     if (match) {
       const [a, b] = match.res, who = `Team ${fixer()}`, two = !!(a && b), win = !two ? -1 : a.ok && b.ok ? (a.total === b.total ? -1 : a.total < b.total ? 1 : 0) : a.ok ? 1 : b.ok ? 0 : -1;       // res[0] is Team B's repair, res[1] Team A's
-      const say = !two ? [match.away ? `Tell the other team your time. Now swap: you break the room, and they have to beat ${ok ? t : 'that'}.` : `Now swap: Team ${fixer()} breaks the room, and Team ${breaker()} has to ${ok ? `beat ${t}` : 'finish the repair'}.`]
+      const say = match.last ? ['Compare this with the other team’s time. The faster repair wins.'] : !two ? [match.away ? `Tell the other team your time. Now swap: you break the room, and they have to beat ${ok ? t : 'that'}.` : `Now swap: Team ${fixer()} breaks the room, and Team ${breaker()} has to ${ok ? `beat ${t}` : 'finish the repair'}.`]
         : [win < 0 ? 'Nobody wins this one.' : a.ok && b.ok ? `Team ${TEAM[win]} wins by ${clock(Math.abs(a.total - b.total) * 1000)}.` : `Team ${TEAM[win]} wins: the other team didn’t finish.`];
-      ui.card({ title: ok ? `${match.away ? 'Your time' : who}: ${t}` : `${match.away ? 'You' : who} did not finish`, wide: true, tone: ok ? 'good' : '', text: [...say, sum], list: did(), buttons: two ? [{ label: 'Close', fn: () => {} }, { label: 'New game', primary: true, fn: menu }] : [{ label: 'Stop here', fn: menu }, { label: 'Swap sides', primary: true, fn: swap }] }); return;
+      ui.card({ title: ok ? `${match.away ? 'Your time' : who}: ${t}` : `${match.away ? 'You' : who} did not finish`, wide: true, tone: ok ? 'good' : '', text: [...say, sum], list: did(), buttons: two || match.last ? [{ label: 'Close', fn: () => {} }, { label: 'New game', primary: true, fn: menu }] : [{ label: 'Stop here', fn: menu }, { label: 'Swap sides', primary: true, fn: swap }] }); return;
     }
     ui.card({ title: ok ? `Ray 0, you 1: ${t}` : 'Ray wins', wide: true, tone: ok ? 'good' : '', text: [`Ray number ${ray.code}, ${ray.level.name.toLowerCase()}. ${sum}`], list: did(), field: ok && !added ? { label: 'Leaderboard name (a nickname or initials)', value: LB.lastName(), max: 24 } : null,
       note: added ? `You’re number ${added.rank} of ${added.of} on “${ray.level.name}”. Give someone else the number ${ray.code} and see if they are faster.` : '', buttons: [{ label: 'New game', fn: menu }, ...(ok && !added ? [{ label: 'Add to the leaderboard', primary: true, fn: add }] : [{ label: 'Close', primary: true, fn: () => {} }])] });
