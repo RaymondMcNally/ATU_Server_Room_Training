@@ -84,18 +84,22 @@ import { $, el, theme, clock, plural, publicURL } from '../games/common.js';
 theme();
 const secs = (s) => clock(Math.round(s) * 1000);
 
-// Some small web servers send a video only as a whole, and the browser then can't jump about in it. Fetching the file first gets round that.
+// Some small web servers (python3 -m http.server is one) send a video only as a whole. The browser then can't jump about in it,
+// and Safari won't play it. `plain` is set when that is the case: a video is then fetched in full before it is used.
+let plain = false;
+const jumps = (v) => v.seekable.length && v.seekable.end(v.seekable.length - 1) > 1;
+const ready = (v) => v.readyState >= 1 ? Promise.resolve() : new Promise(ok => { v.addEventListener('loadedmetadata', ok, { once: true }); if (v.networkState !== 2) v.load(); });
+function isPlain() { if (plain) return; plain = true; document.querySelectorAll('.wt video').forEach(o => { if (o.paused) { o.preload = 'none'; o.src = o.dataset.src; } }); }         // and stop fetching all of them at once
 async function whole(v) {
-  if (v.dataset.whole || (v.seekable.length && v.seekable.end(v.seekable.length - 1) > 1)) return;
-  v.dataset.whole = 1;
-  try { const b = await (await fetch(v.dataset.src)).blob(), t = v.currentTime, on = !v.paused; v.src = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); await new Promise(ok => v.addEventListener('loadedmetadata', ok, { once: true })); v.currentTime = Number(v.dataset.at || t); delete v.dataset.at; if (on) v.play().catch(() => {}); } catch (e) {}
+  if (v.dataset.whole) return ready(v); if (!plain) { await ready(v); if (jumps(v)) return; isPlain(); } v.dataset.whole = 1;
+  try { const b = await (await fetch(v.dataset.src)).blob(), t = v.currentTime, on = !v.paused; v.preload = 'auto'; v.src = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); await ready(v); v.currentTime = t; if (on) await v.play(); } catch (e) { delete v.dataset.whole; }
 }
 
 function walkthrough([id, w]) {
-  const v = el('video', { controls: '', playsinline: '', muted: '', preload: 'none', poster: `${id}.jpg`, 'aria-label': `Video: ${w.title}, from the ticket to the debrief` }); v.src = v.dataset.src = `${id}.mp4`; v.muted = true;
-  const go = async (t) => { v.dataset.at = t; const set = () => { v.currentTime = t; if (Math.abs(v.currentTime - t) < 1) delete v.dataset.at; }; if (v.readyState >= 1) set(); else v.addEventListener('loadedmetadata', set, { once: true }); await v.play().catch(() => {}); };
+  const v = el('video', { controls: '', playsinline: '', muted: '', preload: 'metadata', poster: `${id}.jpg`, 'aria-label': `Video: ${w.title}, from the ticket to the debrief` }); v.src = v.dataset.src = `${id}.mp4`; v.muted = true;
+  const go = async (t) => { await whole(v); v.currentTime = t; v.play().catch(() => {}); };
   const steps = w.steps.map((s, i) => el('button', { type: 'button', onclick: () => go(s.t + .05) }, el('i', { 'aria-hidden': 'true' }, String(i + 1)), el('b', {}, s.text), el('time', {}, secs(s.t)), s.more ? el('small', {}, s.more) : null));
-  v.addEventListener('loadedmetadata', () => whole(v)); v.addEventListener('play', () => document.querySelectorAll('video').forEach(o => { if (o !== v) o.pause(); }));
+  v.addEventListener('play', () => { document.querySelectorAll('video').forEach(o => { if (o !== v) o.pause(); }); whole(v); }); v.addEventListener('loadedmetadata', () => { if (!jumps(v)) isPlain(); }); v.addEventListener('error', () => { if (!v.dataset.whole) whole(v); });
   v.addEventListener('timeupdate', () => { let k = -1; w.steps.forEach((s, i) => { if (v.currentTime >= s.t) k = i; }); steps.forEach((b, i) => { if (i === k && !v.ended) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); });
   const copy = el('button', { class: 'btn', type: 'button', async onclick() { const u = publicURL(`walkthroughs/index.html#${id}`); try { await navigator.clipboard.writeText(u); copy.textContent = 'Link copied'; } catch (e) { copy.replaceWith(el('input', { value: u, readonly: '', 'aria-label': 'Link to this walkthrough', style: 'flex:1;min-width:240px', onfocus() { this.select(); } })); } setTimeout(() => { copy.textContent = 'Copy link'; }, 2500); } }, 'Copy link');
   return el('section', { class: 'wt', id }, el('header', {}, el('h2', {}, w.title), el('p', { class: 'who' }, [w.equipment, w.level, secs(w.seconds)].join(' · '))),

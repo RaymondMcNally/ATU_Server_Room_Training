@@ -59,7 +59,23 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self._api():
             with LOCK: return self._json(200, load())
-        return super().do_GET()
+        if not self._part(): return super().do_GET()
+    def _part(self):
+        """Send part of a file. Browsers ask for videos this way, and Safari plays them no other way."""
+        m = re.fullmatch(r'bytes=(\d*)-(\d*)', self.headers.get('Range', '')); path = self.translate_path(self.path)
+        if not m or not (m[1] or m[2]) or not os.path.isfile(path): return False
+        size = os.path.getsize(path)
+        first, last = (int(m[1]), min(int(m[2] or size), size - 1)) if m[1] else (max(0, size - int(m[2])), size - 1)
+        if first > last:
+            self.send_response(416); self.send_header('Content-Range', f'bytes */{size}'); self.send_header('Content-Length', '0'); self.end_headers(); return True
+        self.send_response(206); self.send_header('Content-Type', self.guess_type(path)); self.send_header('Accept-Ranges', 'bytes')
+        self.send_header('Content-Range', f'bytes {first}-{last}/{size}'); self.send_header('Content-Length', str(last - first + 1)); self.end_headers()
+        try:
+            with open(path, 'rb') as f:
+                f.seek(first); left = last - first + 1
+                while left > 0 and (b := f.read(min(1 << 16, left))): self.wfile.write(b); left -= len(b)
+        except (BrokenPipeError, ConnectionResetError): pass                 # the browser has what it needs
+        return True
     def do_POST(self):
         if not self._api(): return self.send_error(404)
         try:
