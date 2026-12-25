@@ -56,7 +56,7 @@
   body:not(.scan):not(.mixed) #bQ{display:none}
   body.scan #bModel,body.scan #bCab,body.scan #hands,body.scan #bSlide,body.scan #bIso,body.scan #bLook{display:none!important}
   body.mixed #bModel,body.mixed #bCab,body.mixed #bIso{display:none!important}
-  #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#101820f2;border:1px solid var(--acc);padding:8px 14px;border-radius:10px;display:none;font-size:13.5px;max-width:90vw;text-align:center}
+  #toast{position:fixed;z-index:7;left:50%;top:calc(max(58px,var(--hd,58px)) + var(--hud,0px) + 6px);transform:translateX(-50%);background:#101820f2;border:1px solid var(--acc);padding:8px 14px;border-radius:10px;display:none;font-size:13.5px;max-width:90vw;text-align:center}
   #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute)}
   header button{white-space:nowrap} header .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   @media (max-width:1000px){header{gap:6px 8px;justify-content:flex-start} header>div:first-child{flex-basis:100%} header .sub{display:none} header button{padding:6px 9px;font-size:13.5px}}
@@ -114,27 +114,27 @@ addEventListener('error',e=>{const l=document.getElementById('load'); if(l) l.te
 addEventListener('unhandledrejection',e=>{const l=document.getElementById('load'); if(l) l.textContent='Could not start the viewer: '+(e.reason&&e.reason.message||e.reason);});
 </script>
 <!-- versions written by tools/stamp.py: a new page never runs with old cached scripts -->
-<script>window.BUILD='bd04152c82'</script>
+<script>window.BUILD='319bc40b56'</script>
 <script type="importmap">
 {"imports":{"three":"../lib/three/three.module.js",
  "three/addons/":"../lib/three/addons/",
  "playcanvas":"../lib/playcanvas/playcanvas.mjs",
- "./batch.js":"./batch.js?v=bd04152c82",
- "./cables.js":"./cables.js?v=bd04152c82",
- "./duo.js":"./duo.js?v=bd04152c82",
- "./easter.js":"./easter.js?v=bd04152c82",
- "./equipment.js":"./equipment.js?v=bd04152c82",
- "./floor.js":"./floor.js?v=bd04152c82",
- "./gameui.js":"./gameui.js?v=bd04152c82",
- "./jobs.js":"./jobs.js?v=bd04152c82",
- "./kinds.js":"./kinds.js?v=bd04152c82",
- "./leaderboard.js":"./leaderboard.js?v=bd04152c82",
- "./net.js":"./net.js?v=bd04152c82",
- "./patching.js":"./patching.js?v=bd04152c82",
- "./scenarios.js":"./scenarios.js?v=bd04152c82",
- "./signs.js":"./signs.js?v=bd04152c82",
- "./vr.js":"./vr.js?v=bd04152c82",
- "../games/common.js":"../games/common.js?v=bd04152c82"}}
+ "./batch.js":"./batch.js?v=319bc40b56",
+ "./cables.js":"./cables.js?v=319bc40b56",
+ "./duo.js":"./duo.js?v=319bc40b56",
+ "./easter.js":"./easter.js?v=319bc40b56",
+ "./equipment.js":"./equipment.js?v=319bc40b56",
+ "./floor.js":"./floor.js?v=319bc40b56",
+ "./gameui.js":"./gameui.js?v=319bc40b56",
+ "./jobs.js":"./jobs.js?v=319bc40b56",
+ "./kinds.js":"./kinds.js?v=319bc40b56",
+ "./leaderboard.js":"./leaderboard.js?v=319bc40b56",
+ "./net.js":"./net.js?v=319bc40b56",
+ "./patching.js":"./patching.js?v=319bc40b56",
+ "./scenarios.js":"./scenarios.js?v=319bc40b56",
+ "./signs.js":"./signs.js?v=319bc40b56",
+ "./vr.js":"./vr.js?v=319bc40b56",
+ "../games/common.js":"../games/common.js?v=319bc40b56"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -428,9 +428,9 @@ document.getElementById('bQ').onclick=()=>{ scanQ=scanQ==='full'?'light':'full';
 const visChain=o=>{ for(;o;o=o.parent) if(!o.visible) return false; return true; };
 
 // views
-const V=room.views;
+const tip=document.getElementById('tip'), V=room.views;
 let fly=null;
-function goView(p,t){ if(renderer.xr.isPresenting) return; fly={p0:camera.position.clone(),t0:controls.target.clone(),p1:new THREE.Vector3(...p),t1:new THREE.Vector3(...t),s:0};}
+function goView(p,t){ if(renderer.xr.isPresenting) return; tip.style.display='none'; fly={p0:camera.position.clone(),t0:controls.target.clone(),p1:new THREE.Vector3(...p),t1:new THREE.Vector3(...t),s:0};}
 document.querySelectorAll('#views button[data-v]').forEach(b=>b.onclick=()=>goView(...V[b.dataset.v]));
 camera.position.set(...V.over[0]); controls.target.set(...V.over[1]);
 goView(...V.A);
@@ -508,10 +508,11 @@ const portHit=p=>p&&p.userData.part.kind==='ports'&&lastHit?.instanceId!=null?{i
 function pick(ev){ setPtr(ev); ray.setFromCamera(ptr,camera); return pickDeviceRay(ray)?.object||null; }
 function pickDeviceRay(ray){ return ray.intersectObjects(devices.filter(o=>o.visible),false)[0]||null; }
 canvas.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+canvas.addEventListener('pointerleave',()=>{ tip.style.display='none'; });
 canvas.addEventListener('pointerup',e=>{ if(!down) return; const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]); down=null;
   if(moved<6){ const p=pickPart(e); if(p){ const m=clickPart(p,lastHit); if(m) toast(m); return; }
     const o=pick(e); select(o);} });
-const tip=document.getElementById('tip'); let hov=null;
+let hov=null;
 canvas.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return;
   const pp=pickPart(e), ph=portHit(pp); if(leads?.held()){ const dh=ph?null:pickDeviceRay(ray); leads.aim(ph?lastHit.point:dh?dh.point.clone().addScaledVector(ray.ray.direction,-0.06):ray.ray.at(0.9,new THREE.Vector3()),ph); }
   if(pp){ tip.style.display='block'; tip.style.left=e.clientX+12+'px'; tip.style.top=e.clientY+12+'px'; tip.textContent=ph?leads.portTip(ph.id,ph.port):pp.userData.part.name; canvas.style.cursor='pointer'; return; }
@@ -588,7 +589,32 @@ if(location.hash==='#scenarios') scen.toggle();
 // ?scenario=<id> starts that scenario straight away (from the catalogue's Scenarios panel)
 { const sid=QS.get('scenario'); if(sid) setTimeout(()=>scen.start(sid),300); }
 window.__ready=true;
-window.__api={vr:()=>vr, game:()=>game, setRoom, look:id=>lookAtLabel(devices.find(x=>x.name===id)),
+// where to point, in page coordinates, to hit a part (or port) of the selected device, or a device in its rack: for the
+// recorded walkthroughs (tools/walkthroughs) and tests. Looks for a spot that a real tap would register as that thing.
+function spot(test,obj,inst){
+  obj.updateWorldMatrix(true,true); const b=new THREE.Box3(), v=new THREE.Vector3(), r=canvas.getBoundingClientRect();
+  if(inst!=null){ const m=obj.isInstancedMesh?obj:obj.children.find(c=>c.isInstancedMesh), M=new THREE.Matrix4(); m.getMatrixAt(inst,M); M.premultiply(m.matrixWorld); m.geometry.computeBoundingBox(); b.copy(m.geometry.boundingBox).applyMatrix4(M); }
+  else b.setFromObject(obj);
+  const ok=[], q=new THREE.Vector2(), top=(document.querySelector('header').offsetHeight+6)/r.height;
+  const tryAt=(x,y)=>{ if(Math.abs(x)>.98||y>1-top*2||y<-.98) return; const X=r.left+(x+1)/2*r.width, Y=r.top+(1-y)/2*r.height; if(document.elementFromPoint(X,Y)!==canvas) return; q.set(x,y); ray.setFromCamera(q,camera); if(test()) ok.push([X,Y]); };
+  // first the faces of each piece it is made of, then a grid over the whole thing
+  if(inst==null) obj.traverse(m=>{ if(!m.isMesh||m.isInstancedMesh||!m.visible) return; const e=new THREE.Box3().setFromObject(m), c=e.getCenter(new THREE.Vector3());
+    for(const f of [[c.x,c.y,e.max.z],[c.x,c.y,e.min.z],[c.x,e.max.y,c.z],[e.min.x,c.y,c.z],[e.max.x,c.y,c.z]]){ v.set(...f).project(camera); if(v.z<1) tryAt(v.x,v.y); } });
+  if(!ok.length){
+    let x0=1,x1=-1,y0=1,y1=-1; for(let i=0;i<8;i++){ v.set(i&1?b.max.x:b.min.x,i&2?b.max.y:b.min.y,i&4?b.max.z:b.min.z).project(camera); x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);y0=Math.min(y0,v.y);y1=Math.max(y1,v.y); }
+    const N=inst!=null?7:15; for(let i=0;i<N;i++) for(let j=0;j<N;j++) tryAt(x0+(x1-x0)*(i+.5)/N,y0+(y1-y0)*(j+.5)/N);
+  }
+  if(!ok.length) return null; const cx=ok.reduce((s,p)=>s+p[0],0)/ok.length, cy=ok.reduce((s,p)=>s+p[1],0)/ok.length;
+  return ok.sort((a,b)=>Math.hypot(a[0]-cx,a[1]-cy)-Math.hypot(b[0]-cx,b[1]-cy))[0];
+}
+window.__api={vr:()=>vr, game:()=>game, renderer, camera, controls,
+ where:(name,inst)=>{ const p=active(bench||sel)?.parts.find(q=>q.name===name); return p?spot(()=>{ const h=pickPartRay(ray); return h===p&&(inst==null||lastHit.instanceId===inst); },p,inst):null; },
+ names:()=>active(bench||sel).parts.map(p=>p.userData.part.name),
+ snap:()=>{ for(const o of devices){ const u=o.userData; u.out=u.target; u.lift=u.liftTarget; o.position.copy(u.home).add(new THREE.Vector3(...u.info.front_normal).multiplyScalar(u.out)); o.position.y+=u.lift; if(u.model){ u.model.spin=u.model.spinT; u.model.pivot.rotation.y=u.model.baseRot+u.model.spin*Math.PI; } } scene.updateMatrixWorld(true); camera.updateMatrixWorld(true); },
+ hits:(X,Y)=>{ const r=canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((X-r.left)/r.width*2-1,-(Y-r.top)/r.height*2+1),camera); return [...ray.intersectObject(active(bench||sel).group,true).slice(0,5).map(h=>[h.object.name,partOf(h.object)?.name,visChain(h.object),h.distance.toFixed(3)]), pickPartRay(ray)?.name]; },
+ whereDev:id=>{ const o=devices.find(x=>x.name===id); return spot(()=>pickDeviceRay(ray)?.object===o,o.userData.model?.holder||o); },
+ benched:()=>bench?.name||null, selected:()=>sel?.name||null,
+ moving:()=>!!fly||devices.some(o=>{const u=o.userData; return Math.abs(u.out-u.target)>2e-3||Math.abs(u.lift-u.liftTarget)>2e-3||(u.model&&u.model.spin!==u.model.spinT);})||!!(bench||sel)&&(active(bench||sel)?.parts||[]).some(p=>{const P=p.userData.part; return P.k!==P.target;}), setRoom, look:id=>lookAtLabel(devices.find(x=>x.name===id)),
   // world-space volume of every device model in its rack (for tools/cut_shell.py)
   deviceBoxes:()=>{ const out=[]; for(const o of modelled){ o.updateMatrixWorld(true); const b=new THREE.Box3().setFromObject(o.userData.model.model.group,true);
     out.push({id:o.name,min:b.min.toArray(),max:b.max.toArray(),n:o.userData.info.front_normal}); } return out; },

@@ -166,7 +166,8 @@ function mats() {
   return MAT;
 }
 const ledCache = {};
-const ledMat = (hex) => ledCache[hex] ??= Object.assign(new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 2.2, roughness: 0.3 }), { userData: { keep: true, led: true } });
+// lights are drawn in their own colour, unlit: brightened, amber turned yellow
+const ledMat = (hex) => ledCache[hex] ??= Object.assign(new THREE.MeshBasicMaterial({ color: hex, toneMapped: false }), { userData: { keep: true, led: true } });
 const G = {};
 const geo = (w, h, d) => G[`${w},${h},${d}`] ??= new THREE.BoxGeometry(w, h, d);
 function box(w, h, d, mat, x, y, z) { const m = new THREE.Mesh(geo(w, h, d), mat); m.position.set(x, y, z); return m; }
@@ -177,7 +178,7 @@ function part(name, off, opts = {}) {
   g.userData.part = { name, off: off ? new THREE.Vector3(...off) : null, k: 0, target: 0, ...opts };
   return g;
 }
-export function partOf(obj) { while (obj && !obj.userData.part) obj = obj.parent; return obj; }
+export function partOf(obj) { while (obj && !obj.userData.part?.kind) obj = obj.parent; return obj; }
 
 // Shared bits every model gets: ears, a chassis shell or tub, and the part animator.
 // A part moves between home and home+off (or to an absolute bench position `to`, optionally turned to `rotTo`),
@@ -576,7 +577,7 @@ function serverDetailed(info, style, emit) {
     p.add(box(0.018, 0.005, 0.012, X.orangeT, 0, fh / 2 + 0.0025, 0));
     p.add(box(0.014, 0.004, 0.006, X.conn, 0, -fh / 2 + 0.002, -0.022));
     const failed = F.fan === i;
-    const fled = box(0.004, 0.003, 0.002, ledMat(failed ? 0xffa020 : 0x37d66b), fw / 2 - 0.006, fh / 2 - 0.004, 0.0205); p.add(fled);
+    const fled = box(0.006, 0.004, 0.002, ledMat(failed ? 0xffa020 : 0x37d66b), fw / 2 - 0.006, fh / 2 - 0.004, 0.0205); p.add(fled);
     Object.assign(p.userData.part, { failed, replaced: false, led: fled, stopped: failed, idx: i });
     if (failed) rotor.rotation.z = 0.3;
     add(p);
@@ -781,7 +782,8 @@ export async function loadAssets(level, infos, base = '../models/assets/') {
         if (m.name === 'vc_metal') { m.envMapIntensity = 0.55; m.metalness = 0.7; m.roughness = 0.55; }      // sheet steel, not chrome
       }
       const v = x.variant || '';
-      if (x.role === 'part') A.part[x.part + '|' + v] = o;
+      // the model's own name for the part must not be mistaken for the working part (partOf), or taps on it do nothing
+      if (x.role === 'part') { A.part[x.part + '|' + v] = o; delete x.part; }
       else if (x.role === 'clip') A.clip[x.idx] = o;
       else if (x.role === 'static') { if (x.inner) A.inner = o; else { A.static[v] = o; A.units = x.units; } }
       else if (x.role === 'exterior') A.exterior = o;
