@@ -87,6 +87,12 @@ the ticket, the other finds the faults and fixes them, and then they swap. The f
 - **Against Ray:** the rabbit from the cardboard box does the breaking, at three levels. A 4-digit number gives everyone the same
   faults, and each level has a leaderboard. A room without an `easterEgg` in its `room.json` skips his entrance.
 
+## Live data
+Select a device to see its temperatures, on a label in the room and with the last half hour in its panel. **Live data** colours
+every device by temperature and lists those outside their limits. It works in the training model, the combined view, the 3D scan and VR.
+Readings are simulated, and marked so, until a sensor is given the address of a real system (a web API such as a server's Redfish,
+or Modbus) and the site is run from a computer on that network: see [docs/LIVE_DATA.md](docs/LIVE_DATA.md).
+
 ## Leaderboard
 The Scenarios page has a leaderboard of the fastest completed runs. Score = time + 30 s per hint + 60 s per
 mistake; failed runs don't count. Students add themselves under a nickname from the debrief at the end of a run.
@@ -209,6 +215,7 @@ so for headsets use the GitHub Pages site or another HTTPS server.
 | `server_room.obj` / `.mtl` | Rack and device model (metres, Y up, one object per part) |
 | `server_room_devices.json` | Device list with positions, for Unity or other tools |
 | `devices.json` | Device list per rack (input to the build scripts) |
+| `sensors.json` | What each device measures, its limits and its simulation (docs/LIVE_DATA.md) |
 | `*.jpg` | Rack face textures taken from the scan |
 | `scan_full/`, `scan/` | Full and light scans (unpacked SOG: meta.json + WebP) |
 | `shell_full/`, `shell/` | The same scans with the modelled devices cut out, for the Combined view |
@@ -216,7 +223,7 @@ so for headsets use the GitHub Pages site or another HTTPS server.
 
 Other code: `viewer/equipment.js` (equipment: parts, behaviour, lights), `viewer/patching.js` and `viewer/cables.js`
 (patch leads), `viewer/batch.js` (fast drawing), `viewer/scenarios.js` (scenarios),
-`viewer/vr.js` (VR and AR), `lib/three/` (three.js r180), `lib/playcanvas/` (PlayCanvas 2.25), all MIT licence.
+`viewer/vr.js` (VR and AR), `viewer/live.js` and `tools/live_data.py` (live data), `lib/three/` (three.js r180), `lib/playcanvas/` (PlayCanvas 2.25), all MIT licence.
 
 After changing anything in `viewer/` or `models/assets/`, run `python3 tools/stamp.py` before committing: it stamps the
 page's scripts and models with a version, so returning visitors don't get a new page with old cached files.

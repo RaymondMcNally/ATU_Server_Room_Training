@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve ATU Server Rooms with a shared scenario leaderboard.
+"""Serve ATU Server Rooms with a shared scenario leaderboard and live sensor readings.
 
     python3 tools/leaderboard_server.py [--port 8000] [--key SECRET]
 
@@ -8,12 +8,15 @@ Run it from the site folder (the Start Server Rooms scripts do this). It serves 
     GET     all entries (JSON list)
     POST    add one entry (JSON object from viewer/leaderboard.js)
     DELETE  clear the board; needs the header X-Leaderboard-Key to match --key (or LEADERBOARD_KEY)
+and /api/live?room=<campus>/<room>, the latest readings of the sensors that have an address in live-data.json (tools/live_data.py).
 Entries are saved in leaderboard-data/leaderboard.json beside the site (not part of the repo).
 Everyone who opens the site from this computer (http://<this computer's address>:8000) shares one board.
 Standard library only.
 """
 import argparse, json, os, re, threading, time
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from urllib.parse import parse_qs, urlsplit
+from live_data import LiveData
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--port', type=int, default=8000)
@@ -26,6 +29,7 @@ DATA_DIR = os.path.join(ROOT, 'leaderboard-data'); os.makedirs(DATA_DIR, exist_o
 DATA = os.path.join(DATA_DIR, 'leaderboard.json')
 LOCK = threading.Lock()
 MAX_ENTRIES = 5000
+LIVE = LiveData(os.path.join(ROOT, 'live-data.json'))
 
 def load():
     try:
@@ -56,9 +60,19 @@ class Handler(SimpleHTTPRequestHandler):
         b = json.dumps(obj).encode()
         self.send_response(code); self.send_header('Content-Type', 'application/json'); self.send_header('Cache-Control', 'no-store')
         self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+    def _private(self):
+        """live-data.json holds addresses and passwords: never send it, whatever name it is asked for by."""
+        try: return os.path.samefile(self.translate_path(self.path), LIVE.path)
+        except (OSError, ValueError): return False
+    def do_HEAD(self):
+        if self._private(): return self.send_error(404)
+        super().do_HEAD()
     def do_GET(self):
         if self._api():
             with LOCK: return self._json(200, load())
+        u = urlsplit(self.path)
+        if u.path.rstrip('/') == '/api/live': return self._json(200, LIVE.room(parse_qs(u.query).get('room', [''])[0]))
+        if self._private(): return self.send_error(404)
         if not self._part(): return super().do_GET()
     def _part(self):
         """Send part of a file. Browsers ask for videos this way, and Safari plays them no other way."""
@@ -95,4 +109,6 @@ class Handler(SimpleHTTPRequestHandler):
 
 print(f'ATU Server Rooms with a shared leaderboard on http://localhost:{args.port}/')
 print('Clearing the board is ' + ('allowed with the key you set.' if args.key else 'off (start with --key SECRET to allow it).'))
+print(f'Live data: problem in live-data.json: {LIVE.problem}' if LIVE.problem else f'Live data: {len(LIVE.sensors)} sensors have an address in live-data.json.' if LIVE.sensors else 'Live data: simulated (docs/LIVE_DATA.md says how to connect real sensors).')
+LIVE.start()
 ThreadingHTTPServer((args.bind, args.port), Handler).serve_forever()

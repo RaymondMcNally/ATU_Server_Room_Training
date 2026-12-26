@@ -49,6 +49,7 @@ Copy `models/sligo/sligo-pod-1/room.json` and change:
 |---|---|
 | `name`, `location`, `description`, `captured`, `scanner` | Read by Manage rooms to fill in the form |
 | `model.obj`, `model.mtl`, `model.devices` | The training model files |
+| `sensors` | `sensors.json`: what each device measures, for Live data (optional; [LIVE_DATA.md](LIVE_DATA.md)). The Sligo room's can be copied |
 | `scan.full.dir`, `scan.light.dir`, `.mb` | Unpacked SOG folders and their download sizes |
 | `scan.shell` | The cut-out scans for the Combined view (optional) |
 | `scan.matrix` | 16 numbers, row-major: scan → model coordinates |

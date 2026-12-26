@@ -79,6 +79,7 @@
   <button id="bCab" title="Show the scanned rear cabling (hides the backs of the modelled equipment)">Cabling</button>
   <button id="bVR" style="display:none" class="on" title="Enter VR (Quest browser or other WebXR headset)">Enter VR</button>
   <button id="bAR" style="display:none" class="on" title="Passthrough AR on Quest 3 or an Android phone: place the room on the floor, a table, or line it up with the real racks">Enter AR</button>
+  <button id="bLive" style="display:none" title="Colour every device by its temperature. Select a device for its readings.">Live data</button>
   <button id="bTasks">Scenarios</button>
   <button id="bList">Devices</button>
 </header>
@@ -89,6 +90,7 @@
 <div id="info">
   <div class="k" id="iRack"></div>
   <h2 id="iType"></h2><div class="fault" id="iFault"></div>
+  <div id="iLive"></div>
   <dl>
     <dt>Hostname</dt><dd id="iHost"></dd>
     <dt>Position</dt><dd id="iU"></dd>
@@ -116,30 +118,31 @@ addEventListener('error',e=>{const l=document.getElementById('load'); if(l) l.te
 addEventListener('unhandledrejection',e=>{const l=document.getElementById('load'); if(l) l.textContent='Could not start the viewer: '+(e.reason&&e.reason.message||e.reason);});
 </script>
 <!-- versions written by tools/stamp.py: a new page never runs with old cached scripts -->
-<script>window.BUILD='85b906a00d'</script>
+<script>window.BUILD='51771b3343'</script>
 <script type="importmap">
 {"imports":{"three":"../lib/three/three.module.js",
  "three/addons/":"../lib/three/addons/",
  "playcanvas":"../lib/playcanvas/playcanvas.mjs",
- "./batch.js":"./batch.js?v=85b906a00d",
- "./cables.js":"./cables.js?v=85b906a00d",
- "./duo.js":"./duo.js?v=85b906a00d",
- "./easter.js":"./easter.js?v=85b906a00d",
- "./equipment.js":"./equipment.js?v=85b906a00d",
- "./floor.js":"./floor.js?v=85b906a00d",
- "./gameui.js":"./gameui.js?v=85b906a00d",
- "./jobs.js":"./jobs.js?v=85b906a00d",
- "./kinds.js":"./kinds.js?v=85b906a00d",
- "./leaderboard.js":"./leaderboard.js?v=85b906a00d",
- "./mischief.js":"./mischief.js?v=85b906a00d",
- "./net.js":"./net.js?v=85b906a00d",
- "./oncall.js":"./oncall.js?v=85b906a00d",
- "./patching.js":"./patching.js?v=85b906a00d",
- "./sabotage.js":"./sabotage.js?v=85b906a00d",
- "./scenarios.js":"./scenarios.js?v=85b906a00d",
- "./signs.js":"./signs.js?v=85b906a00d",
- "./vr.js":"./vr.js?v=85b906a00d",
- "../games/common.js":"../games/common.js?v=85b906a00d"}}
+ "./batch.js":"./batch.js?v=51771b3343",
+ "./cables.js":"./cables.js?v=51771b3343",
+ "./duo.js":"./duo.js?v=51771b3343",
+ "./easter.js":"./easter.js?v=51771b3343",
+ "./equipment.js":"./equipment.js?v=51771b3343",
+ "./floor.js":"./floor.js?v=51771b3343",
+ "./gameui.js":"./gameui.js?v=51771b3343",
+ "./jobs.js":"./jobs.js?v=51771b3343",
+ "./kinds.js":"./kinds.js?v=51771b3343",
+ "./leaderboard.js":"./leaderboard.js?v=51771b3343",
+ "./live.js":"./live.js?v=51771b3343",
+ "./mischief.js":"./mischief.js?v=51771b3343",
+ "./net.js":"./net.js?v=51771b3343",
+ "./oncall.js":"./oncall.js?v=51771b3343",
+ "./patching.js":"./patching.js?v=51771b3343",
+ "./sabotage.js":"./sabotage.js?v=51771b3343",
+ "./scenarios.js":"./scenarios.js?v=51771b3343",
+ "./signs.js":"./signs.js?v=51771b3343",
+ "./vr.js":"./vr.js?v=51771b3343",
+ "../games/common.js":"../games/common.js?v=51771b3343"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -157,6 +160,7 @@ import {createGameUI} from './gameui.js';
 import {createSigns} from './signs.js';
 import {initVR} from './vr.js';
 import {initEaster} from './easter.js';
+import {initLive} from './live.js';
 
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
@@ -269,6 +273,7 @@ function setOutline(o){
 const toastEl=document.getElementById('toast'); let toastT=0, said=false;
 function toast(m){ said=true; vr?.notify(m); toastEl.textContent=m; toastEl.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>toastEl.style.display='none',Math.max(2800,m.length*48)); }
 let scen=null, vr=null, arSaved=null;
+let live=null;                                   // readings from sensors, simulated or real (live.js)
 let leads=null, game=null;                       // game: Control Room and Floor, On Call or Sabotage (?game=…)
 function taskEvent(o,e,arg){ scen?.onEvent(o,e,arg); game?.onEvent(o?.name??null,e,arg); updHands(); }
 function updHands(){
@@ -447,7 +452,7 @@ function setGlow(o,c){o.material.forEach(m=>{m.emissive?.setHex(c);});}
 function select(o,focus=false){
   if(sel&&sel!==o) setGlow(sel,0);
   sel=o; document.querySelectorAll('#list .it').forEach(e=>e.classList.toggle('sel',e.dataset.id===o?.name));
-  leads?.touch(); game?.onSelect?.(o?.name||null);
+  leads?.touch(); game?.onSelect?.(o?.name||null); live?.select(o);
   if(!o){info.style.display='none';setOutline(null);return;}
   setGlow(o,0x0e2c66); setOutline(o);
   const d=o.userData.info;
@@ -525,7 +530,7 @@ canvas.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return;
   const o=pick(e);
   if(hov&&hov!==sel) setGlow(hov,0); hov=o;
   if(o){ if(o!==sel) setGlow(o,0x07182e); tip.style.display='block'; tip.style.left=e.clientX+12+'px'; tip.style.top=e.clientY+12+'px';
-    const d=o.userData.info; tip.textContent=game?.secret?`Rack ${d.rack}${d.u_bottom?', U'+d.u_bottom:''}`:d.hostname?`${d.hostname} · ${d.type}`:`${d.rack} · ${d.u_bottom?'U'+d.u_bottom:''} ${d.type}`; canvas.style.cursor='pointer';}
+    const d=o.userData.info; tip.textContent=game?.secret?`Rack ${d.rack}${d.u_bottom?', U'+d.u_bottom:''}`:d.hostname?`${d.hostname} · ${d.type}${live?.tip(o)??''}`:`${d.rack} · ${d.u_bottom?'U'+d.u_bottom:''} ${d.type}${live?.tip(o)??''}`; canvas.style.cursor='pointer';}
   else{tip.style.display='none';canvas.style.cursor='';}});
 
 // device list
@@ -560,7 +565,7 @@ renderer.setAnimationLoop(()=>{
   if(modelsOn) for(const o of modelled){ const M=o.userData.model, m=active(o); m.update(dt); m.tick(dt);
     if(Math.abs(M.spin-M.spinT)>1e-4){ M.spin+=(M.spinT-M.spin)*Math.min(1,dt*5); if(Math.abs(M.spin-M.spinT)<0.002) M.spin=M.spinT; M.pivot.rotation.y=M.baseRot+M.spin*Math.PI; } }
   batch.update(o=>o===sel||o===bench||o.userData.out>1e-3||o.userData.lift>1e-3||!o.visible, modelsOn&&root.visible);
-  vr?.update(dt); leads?.update(dt,camera);
+  vr?.update(dt); leads?.update(dt,camera); live?.update(dt);
   if(!renderer.xr.isPresenting) controls.update(); syncScanCamera(); renderer.render(scene,camera);
 });
 leads=initCables({net,scene,racks:meta.racks,modelled,toast,light:lowEnd,getSel:()=>sel,select:o=>select(o),goView,iso:()=>iso,aspect:()=>camera.aspect,
@@ -568,7 +573,7 @@ leads=initCables({net,scene,racks:meta.racks,modelled,toast,light:lowEnd,getSel:
   visible:()=>modelsOn&&viewMode!=='scan'&&root.visible, portsEl:()=>document.getElementById('ports'), emit:(id,e,arg)=>taskEvent(devices.find(o=>o.name===id),e,arg)});
 scen=initScenarios({hideToast:()=>{ toastEl.style.display='none'; },prepareLeads:l=>leads.prepare(l),room:{path:ROOM_PATH,name:room.name},modelled, rebuild, fromBench, select:(o,f)=>select(o,f), toast, view:v=>goView(...V[v]), listChanged:()=>renderList(document.getElementById('q').value)});
 egg=initEaster({scene,room,devices,toast,changed:()=>{ syncEgg(); vr?.refresh?.(); }});
-vr=initVR({renderer,scene,camera,controls,room,scen,toast,egg,leads,portHit,game:()=>game,
+vr=initVR({renderer,scene,camera,controls,room,scen,toast,egg,leads,portHit,game:()=>game,live:()=>live,
   getSel:()=>sel, getBench:()=>bench, select:o=>select(o), click:id=>document.getElementById(id).click(),
   pickPartRay:r=>pickPartRay(r), lastHit:()=>lastHit, pickDeviceRay:r=>pickDeviceRay(r),
   clickPart, floorTargets:()=>[root],
@@ -595,6 +600,9 @@ if(GAME){
     focus:id=>select(devices.find(x=>x.name===id),true),view:v=>goView(...V[v]),listChanged:()=>renderList(document.getElementById('q').value)});
   game.ui=ui;
 }
+// readings and the heat map; off in games and scenarios, whose faults the sensors know nothing about
+live=await initLive({scene,root,camera,renderer,room,dir:ROOM_DIR,path:ROOM_PATH,racks:meta.racks,devices,toast,getSel:()=>sel,focus:o=>{ if(!o.visible&&iso) document.getElementById('bIso').click(); select(o,true); },mode:()=>viewMode,suspended:()=>!!game||!!scen.active()});
+if(QS.get('live')==='1') live?.turn(true);
 if(location.hash==='#scenarios') scen.toggle();
 // ?scenario=<id> starts that scenario straight away (from the catalogue's Scenarios panel)
 { const sid=QS.get('scenario'); if(sid) setTimeout(()=>scen.start(sid),300); }
@@ -619,7 +627,7 @@ function spot(test,obj,inst){
   const cx=ok.reduce((s,p)=>s+p[0],0)/ok.length, cy=ok.reduce((s,p)=>s+p[1],0)/ok.length;
   return ok.sort((a,b)=>Math.hypot(a[0]-cx,a[1]-cy)-Math.hypot(b[0]-cx,b[1]-cy))[0].slice(0,2);
 }
-window.__api={vr:()=>vr, game:()=>game, egg:()=>egg, renderer, camera, controls,
+window.__api={vr:()=>vr, live:()=>live, game:()=>game, egg:()=>egg, renderer, camera, controls,
  where:(name,inst)=>{ const p=active(bench||sel)?.parts.find(q=>q.name===name); return p?spot(()=>{ const h=pickPartRay(ray); return h===p&&(inst==null||lastHit.instanceId===inst); },p,inst):null; },
  names:()=>active(bench||sel).parts.map(p=>p.userData.part.name),
  snap:()=>{ for(const o of devices){ const u=o.userData; u.out=u.target; u.lift=u.liftTarget; o.position.copy(u.home).add(new THREE.Vector3(...u.info.front_normal).multiplyScalar(u.out)); o.position.y+=u.lift; if(u.model){ u.model.spin=u.model.spinT; u.model.pivot.rotation.y=u.model.baseRot+u.model.spin*Math.PI; } } scene.updateMatrixWorld(true); camera.updateMatrixWorld(true); },

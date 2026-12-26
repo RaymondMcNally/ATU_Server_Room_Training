@@ -11,6 +11,7 @@
   "mtl": "server_room.mtl",
   "devices": "server_room_devices.json"
  },
+ "sensors": "sensors.json",
  "scan": {
   "full": {
    "dir": "scan_full",

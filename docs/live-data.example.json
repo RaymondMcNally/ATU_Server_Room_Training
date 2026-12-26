@@ -1,0 +1,20 @@
+{
+ "_note": "Copy this to live-data.json in the site folder and change it. That file stays on this computer. See docs/LIVE_DATA.md.",
+ "every": 10,
+ "logins": {
+  "192.0.2.24": {"user": "readonly", "password": "change-me", "cert": "idrac-a2-u24.pem"}
+ },
+ "rooms": {
+  "sligo/sligo-pod-1": {
+   "_try_this_first": "The outdoor temperature in Sligo, from a public weather service, as a stand-in for a server's inlet sensor",
+   "DEV_A2_U24.inlet": "https://api.open-meteo.com/v1/forecast?latitude=54.28&longitude=-8.46&current=temperature_2m#current.temperature_2m",
+
+   "_a_server": "Its management controller (Dell iDRAC, HPE iLO, Lenovo XCC), through Redfish",
+   "DEV_A2_U22.inlet": "https://192.0.2.24/redfish/v1/Chassis/System.Embedded.1/Thermal#Temperatures.Name=System Board Inlet Temp.ReadingCelsius",
+   "DEV_A2_U22.exhaust": "https://192.0.2.24/redfish/v1/Chassis/System.Embedded.1/Thermal#Temperatures.Name=System Board Exhaust Temp.ReadingCelsius",
+
+   "_a_plant_controller": "Modbus TCP: unit 1, holding register 40, in tenths of a degree",
+   "DEV_A2_U05.battery": {"address": "modbus://192.0.2.50:502/1/holding/40?type=int16", "scale": 0.1}
+  }
+ }
+}
